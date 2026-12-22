@@ -256,8 +256,8 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | B. Normal check | Timer → Claude Code starts, asks Anthropic, returns the report and closes → percentages and times are kept, the rest is dropped → campfire, message and ring update → reading saved | F01 to F08, F10 to F14 |
 | C. A limit running low | 25% left: amber, worried face, small fire. 10% left: red. The message gives the forecast or the percentage left | F03 to F07, F14 |
 | D. A limit running out | 0%: smoke and embers, sleeping mascot, bright reset time. If the week runs out there are no logs either | F03, F05, F06, F07, F14 |
-| E. A reset | Reset time passes → "Reset due, checking" → a check straight away → new numbers. A fall of 5 points earlier than expected restarts the forecast | F02, F04, F05, F12, F13 |
-| F. No internet | Report comes back with no limits → old numbers stay, with their time → after 20 minutes it fades → waits grow up to 1 hour → recovers by itself | F02, F05, F08, F10, F12, F13 |
+| E. A reset | Reset time passes → "Reset due, checking" → a check straight away → new numbers. A fall of 5 points earlier than expected restarts the forecast | F02, F04, F05, F11, F12, F13 |
+| F. No internet | Report comes back with no limits → old numbers stay, with their time → after 20 minutes it fades → waits grow up to 1 hour → recovers by itself | F02, F05, F08, F10, F11, F12, F13 |
 | G. The sign-in ending | 3 days before: "Sign in again by Thursday" → ended: still picture and **Sign in** button → as flow A | F02, F05, F07, F08, F11, F13 |
 | H. Moving, or unplugging the monitor | Drag → place saved for this set of screens → monitor unplugged → moves to the laptop screen → plugged in → goes back | F08, F10, F15 |
 | I. Quitting or removing | Quit stops the widget and only its own Claude Code process. Removing: turn off start with Windows, quit, remove the firewall rule, delete the program, its folder and `.claude-campfire` | F11, F17, F18, F19, F21 |
