@@ -1,0 +1,28 @@
+# Build output
+build/
+*.exe
+*.dll
+*.pdb
+
+# Sign-in, saved data and logs: never commit these
+.claude-campfire/
+.credentials*
+ClaudeCampfire/
+*.log
+*.real.json
+*.real.jsonl
+tests/samples/real/
+
+# Worker worktrees and local settings
+.worktrees/
+.claude/
+
+# Chat notes that are not part of the project
+PROMPT.md
+PROJECT-INSTRUCTIONS.md
+
+# Windows and editors
+Thumbs.db
+desktop.ini
+.vs/
+.vscode/

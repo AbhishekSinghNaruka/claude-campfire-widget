@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Campfire widget: four expressions</title>
+<style>
+:root{--page:#e8edee;--panel:#f9fbfb;--ink:#14232a;--ink2:#4b5d65;--line:#c5d0d3;--accent:#c4552f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 20px 72px}
+h1{font:600 31px/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif;margin:0 0 8px;letter-spacing:-.01em}
+h2{font:600 22px/1.25 "Segoe UI Variable Display","Segoe UI",sans-serif;margin:48px 0 6px}
+h3{font-size:18px;font-weight:600;margin:11px 0 2px}
+p{margin:0 0 12px;max-width:72ch}
+.four{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:26px 22px;margin-top:22px}
+.four p{font-size:15px;color:var(--ink2);margin:0}
+.stage{height:330px;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(#2f5266,#5f8790 62%,#2b4b48 62.3%,#1f3835)}
+.wall-bright .stage{background:linear-gradient(#bfe0ee,#f3f1dc 62%,#a8cf8c 62.3%,#86b86c)}
+.wall-dark .stage{background:linear-gradient(#0d1216,#1a2329)}
+.stage svg{display:block;transform:scale(2.45);overflow:visible;filter:drop-shadow(0 1px 1.5px rgb(10 20 25/.45))}
+.live{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:22px;margin-top:16px}
+.live .small{height:330px}.live .small svg{transform:none}
+.cap{font-size:14px;color:var(--ink2);margin:7px 0 0}
+.ctl{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:12px;margin-top:16px}
+.sl{display:grid;grid-template-columns:1fr 1fr;gap:10px 32px}
+.sl label{display:grid;grid-template-columns:1fr auto;font-size:15px}
+.sl output{font-weight:600;font-variant-numeric:tabular-nums}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--accent);height:24px;margin:0;cursor:pointer}
+.btns{display:flex;flex-wrap:wrap;gap:8px 22px}.seg{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:14px;padding:5px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;cursor:pointer}
+button:hover{border-color:var(--ink2)}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #257de0;outline-offset:2px}
+svg text{font-family:"Segoe UI Variable Text","Segoe UI",sans-serif}
+.px{shape-rendering:crispEdges}
+.a{transform-box:fill-box;transform-origin:50% 50%}.b{transform-box:fill-box;transform-origin:50% 100%}
+@keyframes hop{0%,40%,100%{transform:translateY(0) scaleY(1)}10%{transform:translateY(0) scaleY(.94)}22%{transform:translateY(-5px) scaleY(1.03)}34%{transform:translateY(0) scaleY(.96)}}
+@keyframes breathe{50%{transform:scaleY(.965)}}
+@keyframes snooze{50%{transform:scaleY(.93)}}
+@keyframes shiver{0%,100%{transform:translateX(-.7px)}50%{transform:translateX(.7px)}}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96.500%{transform:scaleY(.12)}}
+@keyframes eyeA{0%,62%{opacity:1}63%,94%{opacity:0}95%,100%{opacity:1}}
+@keyframes eyeB{0%,62%{opacity:0}63%,94%{opacity:1}95%,100%{opacity:0}}
+@keyframes dart{0%,38%{transform:translate(0,0)}42%,64%{transform:translate(1px,0)}68%,84%{transform:translate(0,1px)}88%,100%{transform:translate(0,0)}}
+@keyframes drip{0%{opacity:0;transform:translateY(-1px)}25%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translateY(6px)}}
+@keyframes bubble{0%,100%{transform:scale(.25)}55%{transform:scale(1)}62%{transform:scale(.95)}}
+@keyframes zz{0%{opacity:0;transform:translate(0,3px)}25%{opacity:1}100%{opacity:0;transform:translate(10px,-24px)}}
+@keyframes flick{0%,100%{transform:scale(1,1)}30%{transform:scale(.93,1.07)}65%{transform:scale(1.05,.93)}}
+@keyframes spark{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:0;transform:translate(4px,-22px)}}
+@keyframes smoke{0%{opacity:0;transform:translate(0,0)}25%{opacity:.75}100%{opacity:0;transform:translate(6px,-32px)}}
+@keyframes ember{50%{opacity:.35}}
+@keyframes glow{50%{opacity:.75}}
+@media (prefers-reduced-motion:reduce){svg *{animation-play-state:paused!important}}
+@media (max-width:720px){.live,.sl{grid-template-columns:1fr}.live .small{height:180px}.stage svg{transform:scale(2)}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Campfire: four expressions</h1>
+<p>The fire is your 5-hour limit and the logs are your week, as before. The hourglass under each percentage shows the time until that limit resets.</p>
+<div class="four" id="four"></div>
+
+<h2>Drag through it</h2>
+<p>This is the same widget live. The small one on the right is its actual size.</p>
+<div class="ctl">
+  <div class="sl">
+    <label>5-hour left <output id="oa"></output><input type="range" id="ra" min="0" max="100"></label>
+    <label>Weekly left <output id="ob"></output><input type="range" id="rb" min="0" max="100"></label>
+    <label>5-hour resets in <output id="oh"></output><input type="range" id="rh" min="1" max="5"></label>
+    <label>Week resets in <output id="od"></output><input type="range" id="rd" min="1" max="7"></label>
+  </div>
+  <div class="btns"><div class="seg" id="pre"></div><div class="seg" id="wall"></div></div>
+</div>
+<div class="live">
+  <div><div class="stage" id="big"></div><p class="cap" id="say" aria-live="polite"></p></div>
+  <div><div class="stage small" id="act"></div><p class="cap">Actual size, 160 × 120 pixels</p></div>
+</div>
+</main>
+<script>
+const O='#d97757',K='#1f1e1d';
+const tone=v=>v<=0?'#ff9288':v<=10?'#ff9288':v<=25?'#ffcb52':'#fff';
+/* 5-hour LEFT decides the stage; an empty week also means exhausted, because Claude stops either way */
+const stageOf=(a,b)=>a<=0||b<=0?3:a<=25?2:a<=60?1:0;
+const R=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}"${f?` fill="${f}"`:''}/>`;
+
+/* mascot on a 28 x 18 pixel grid, drawn at 2x, facing the fire on its left */
+function mascot(st){
+  const warm=(h,y=0)=>R(4,y,2,h,'#f09a72');
+  const legs=[6,10,16,20].map(x=>R(x,14,2,4,O)).join('');
+  if(st===0) return `<g class="b" style="animation:hop 1.5s infinite">${legs}${R(4,0,20,14,O)}${warm(14)}${R(0,5,4,4,O)}${R(24,5,4,4,O)}
+    <g style="animation:eyeA 4s infinite">${R(8,3,3,4,K)}${R(16,3,3,4,K)}${R(8,3,1,1,'#fff')}${R(16,3,1,1,'#fff')}</g>
+    <g style="animation:eyeB 4s infinite" opacity="0" fill="${K}">${R(7,6,1,1)}${R(8,5,1,1)}${R(9,4,1,1)}${R(10,5,1,1)}${R(11,6,1,1)}${R(15,6,1,1)}${R(16,5,1,1)}${R(17,4,1,1)}${R(18,5,1,1)}${R(19,6,1,1)}</g>
+    ${R(6,8,2,1,'#ffb3a3')}${R(19,8,2,1,'#ffb3a3')}${R(11,8,5,1,K)}${R(11,9,5,1,K)}${R(12,10,3,1,'#e4574c')}</g>`;
+  if(st===1) return `<g class="b" style="animation:breathe 3.2s infinite">${legs}${R(4,0,20,14,O)}${warm(14)}${R(0,6,4,4,O)}${R(24,7,4,4,O)}
+    <g class="a" style="animation:blink 4.500s infinite">${R(8,4,3,1,'#bb6446')}${R(16,4,3,1,'#bb6446')}${R(8,5,3,2,K)}${R(16,5,3,2,K)}${R(8,5,1,1,'#fff')}${R(16,5,1,1,'#fff')}</g><g fill="${K}">${R(11,9,1,1)}${R(12,10,3,1)}${R(15,9,1,1)}</g></g>`;
+  if(st===2) return `<g style="animation:shiver .16s linear infinite">${legs}${R(4,0,20,14,O)}${warm(9,5)}${R(-2,4,6,3,O)}${R(-2,9,6,3,O)}${R(24,8,3,4,O)}
+    <g fill="${K}">${R(6,2,2,1)}${R(8,1,3,1)}${R(16,1,3,1)}${R(19,2,2,1)}</g>${R(7,3,4,5,'#fff')}${R(15,3,4,5,'#fff')}<g style="animation:dart 2.600s infinite">${R(7,5,2,2,K)}${R(15,5,2,2,K)}</g>
+    <g fill="${K}">${R(9,11,2,1)}${R(11,10,2,1)}${R(13,11,2,1)}${R(15,10,2,1)}</g></g>
+    <g fill="#a5e6ff"><g style="animation:drip 1.500s infinite">${R(26,-1,1,1)}${R(25,0,3,3)}</g><g style="animation:drip 1.500s .75s infinite" opacity="0">${R(22,-5,1,1)}${R(21.500,-4,2,2)}</g></g>`;
+  const T='#c0705a';
+  return `<g class="b" style="animation:snooze 4s ease-in-out infinite">${R(5,16,4,2,T)}${R(19,16,4,2,T)}${R(3,6,22,10,T)}${R(0,13,3,4,T)}${R(25,13,3,4,T)}
+    <g fill="${K}">${R(6,11,1,1)}${R(7,10,2,1)}${R(9,9,2,1)}${R(15,9,2,1)}${R(17,10,2,1)}${R(19,11,1,1)}</g>${R(8,12,2,1,'#ad6250')}${R(16,12,2,1,'#ad6250')}${R(12,12,2,2,K)}</g>
+    <circle cx="9.800" cy="14.600" r="2.500" fill="#cfeefb" opacity=".75" stroke="#fff" stroke-width=".5" shape-rendering="auto" style="transform-box:fill-box;transform-origin:92% 8%;animation:bubble 4s ease-in-out infinite"/>`;
+}
+/* hourglass on a 10 x 10 grid: time left until the reset */
+const GLASS='<path d="M2 1h6M2 9h6M2.900 1v1.500L5 5l2.100-2.500V1M2.900 9V7.500L5 5l2.100 2.500V9"/><path d="M3.700 8.600 5 7l1.300 1.600z" fill="currentColor" stroke="none"/>';
+function scene(a,b,h,d){
+  const st=stageOf(a,b),lit=st<3,f=lit?a:0,k=.42+f/100*.9,n=Math.ceil(b/100*7);
+  const logs=[[1,85],[11.600,85],[22.200,85],[32.800,85],[6.300,76],[16.900,76],[27.500,76]].slice(0,n).map(([x,y])=>`<g transform="translate(${x+5} ${y+4})"><circle r="5.300" fill="#8a5a35"/><circle r="3.300" fill="#d9a870"/><circle r="1.200" fill="#8a5a35"/></g>`).join('');
+  const fire=lit?`<g transform="translate(66 90) scale(${k})"><g class="b" style="animation:flick .7s infinite"><path d="M0 0C-17 0-18-15-9-25c1 5 4 6 5 3C-6-32-1-40 5-46c-1 9 13 17 12 32C16-4 9 0 0 0z" fill="#f2762e"/><path d="M1 0c-10 0-10-9-4-16 2 4 4 3 4 0 0-5 2-9 4-11 0 6 7 10 6 18C10-3 6 0 1 0z" fill="#ffcb52"/></g>${st<2?[0,1,2].map(i=>`<rect x="${-6+i*6}" y="-36" width="2" height="2" fill="#ffcb52" opacity="0" style="animation:spark 1.800s ${i*.6}s infinite"/>`).join(''):''}</g>`
+    :[0,1,2].map(i=>`<circle cx="${63+i*3}" cy="82" r="${3+i}" fill="#c9d2d4" opacity="0" style="animation:smoke 3.600s ${i*1.1}s infinite"/>`).join('');
+  const stick=st===0?`<g><path d="M99 78L82 61" stroke="#5a3b22" stroke-width="2"/><rect x="77" y="55" width="9" height="7" rx="2" fill="#e8b27a" stroke="#c98a4e" transform="rotate(-42 81 58)"/></g>`
+    :st===1?`<g><path d="M99 80L84 69" stroke="#5a3b22" stroke-width="2"/><rect x="79" y="63" width="9" height="7" rx="2" fill="#fff8ec" stroke="#e3d3bb" transform="rotate(-35 83 66)"/></g>`:'';
+  const zs=st===3?[0,1,2].map(i=>`<text x="138" y="62" font-size="9" font-weight="700" fill="#fff" stroke="#1f2b30" stroke-width="1.800" paint-order="stroke" opacity="0" style="animation:zz 3.900s ${i*1.3}s infinite">z</text>`).join(''):'';
+  /* reset row: quiet normally, bright once that limit is used up, because then it is what you want to know */
+  const num=(x,l,v,t)=>`<text x="${x}" y="113.500" font-size="11" text-anchor="middle" fill="#bcc8cc">${l} <tspan font-weight="700" fill="${tone(v)}">${v}%</tspan></text>
+    <g color="${v<=0?'#fff':'#b4c2c7'}"><g transform="translate(${x-12.500} 117.500) scale(.9)" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round">${GLASS}</g><text x="${x}" y="125.700" font-size="10" font-weight="${v<=0?700:500}" fill="currentColor">${t}</text></g>`;
+  return `<svg width="160" height="120" viewBox="0 12 160 120" role="img" aria-label="${STAGES[st].n}: 5-hour ${a}% left, resets in ${h} hours, weekly ${b}% left, resets in ${d} days">
+   <ellipse cx="72" cy="93" rx="${26+f*.42}" ry="${5+f*.04}" fill="#ffb14a" opacity="${lit?.36:.05}" ${lit?'style="animation:glow 1.400s infinite"':''}/>${logs}
+   <path d="M50 92l32-6M50 86l32 6" stroke="#6b4527" stroke-width="6" stroke-linecap="round"/>${lit?'':'<circle cx="62" cy="88" r="2.200" fill="#e0572f" style="animation:ember 2.400s infinite"/><circle cx="70" cy="90" r="1.600" fill="#e0572f" style="animation:ember 3s infinite"/>'}
+   ${fire}<g transform="translate(97 58) scale(2)" class="px">${mascot(st)}</g>${stick}${zs}
+   <rect x="22" y="101" width="116" height="30" rx="10" fill="#11181b" fill-opacity=".82"/><path d="M80 106.500v19" stroke="#fff" stroke-opacity=".16"/>${num(51,'5h',a,h+'h')}${num(109,'wk',b,d+'d')}</svg>`}
+
+const STAGES=[
+ {n:'Low use',r:'More than 60% left',d:'Big sparkling eyes that squint with joy, pink cheeks, open smile. It hops while its marshmallow turns golden.',v:[84,90,4,6]},
+ {n:'Medium use',r:'26 to 60% left',d:'Relaxed, sleepy-lidded eyes and a small content smile. It breathes slowly and toasts a fresh marshmallow.',v:[45,67,3,5]},
+ {n:'High use',r:'1 to 25% left',d:'Wide darting eyes, raised brows, wobbly mouth and sweat. It shivers and holds both hands to the last bit of fire.',v:[15,40,2,3]},
+ {n:'Exhausted',r:'Nothing left',d:'Slumped flat with drooping eyes, colour faded, blowing a sleep bubble. The fire is only smoke and embers.',v:[0,25,1,2]}];
+const $=i=>document.getElementById(i),S={a:84,b:67,h:4,d:6,wall:'dusk'};
+$('four').innerHTML=STAGES.map(s=>`<section><div class="stage">${scene(...s.v)}</div><h3>${s.n}: ${s.r[0].toLowerCase()+s.r.slice(1)}</h3><p>${s.d}</p></section>`).join('');
+const PRE={'Low use':[84,67],'Medium use':[45,67],'High use':[15,67],'Exhausted':[0,67],'Week used up':[70,0]};
+const seg=(id,opts,on,set)=>opts.forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;b.on=()=>on(k);b.onclick=()=>{set(k);draw()};$(id).append(b)});
+seg('pre',Object.keys(PRE),k=>k==='Week used up'?S.b<=0:S.b>0&&STAGES[stageOf(S.a,S.b)].n===k,k=>[S.a,S.b]=PRE[k]);
+seg('wall',['Dusk','Bright','Dark'],k=>S.wall===k.toLowerCase(),k=>S.wall=k.toLowerCase());
+$('ra').oninput=e=>{S.a=+e.target.value;draw()};$('rb').oninput=e=>{S.b=+e.target.value;draw()};$('rh').oninput=e=>{S.h=+e.target.value;draw()};$('rd').oninput=e=>{S.d=+e.target.value;draw()};
+function draw(){document.body.className='wall-'+S.wall;$('ra').value=S.a;$('rb').value=S.b;$('oa').textContent=S.a+'%';$('ob').textContent=S.b+'%';$('rh').value=S.h;$('rd').value=S.d;$('oh').textContent=S.h+(S.h>1?' hours':' hour');$('od').textContent=S.d+(S.d>1?' days':' day');
+  $('big').innerHTML=$('act').innerHTML=scene(S.a,S.b,S.h,S.d);
+  $('say').textContent=S.b<=0?'No logs left, so the fire is out even though the 5-hour limit has room. Claude stops in this case too.':STAGES[stageOf(S.a,S.b)].n+'. '+STAGES[stageOf(S.a,S.b)].r+' of the 5-hour limit.';
+  document.querySelectorAll('.btns button').forEach(b=>b.setAttribute('aria-pressed',!!b.on()))}
+draw();
+</script>
+</body>
+</html>
