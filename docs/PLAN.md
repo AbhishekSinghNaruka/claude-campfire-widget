@@ -1,0 +1,319 @@
+# Claude Campfire: plan
+
+**Status: waiting for the owner's approval. No widget code is written.**
+
+[SPEC.md](SPEC.md) decides what the widget does and [campfire.html](campfire.html) decides how it looks. This file splits the work into features, and records their status: waiting, building, in review, accepted. "§" means a section of the spec.
+
+## 1. Questions for the owner
+
+Each has a recommended answer. "Yes to all" is enough.
+
+| # | Question | Recommended | Needed before |
+|---|---|---|---|
+| Q1 | **Start with Windows** has to save one small entry outside the widget's folder. Privacy rule 6 says it writes to one folder only, and the removal list in rule 7 doesn't mention an entry. | Allow one exception: a shortcut in your Startup folder. The menu item adds and removes it, and the removal steps list it. | F18 |
+| Q2 | The design file doesn't draw the **Sign in button**, the **faded state**, "Reset due, checking" or the two error messages. | Put them in the same dark number plate with the same font, without changing the campfire. You judge them after step 3. | F08 |
+| Q3 | The spec's message says "**No internet**", but a check can also fail for other reasons, and an empty report doesn't say which. | Say "No internet" only when the report comes back with no limits, as the spec does. For a check that timed out or crashed, say "Can't update. These numbers are from 4:51 PM". | F05 |
+
+## 2. Smaller choices already made
+
+Tell the orchestrator if any of these is wrong. They are easy to change.
+
+- **Part percentages.** Claude may report tenths. The number left rounds down, but shows 1% until the limit is really used up, so it never looks better than it is and never says 0% early.
+- **Widget folder.** `%USERPROFILE%\ClaudeCampfire`. This avoids the private copies the Claude desktop app keeps for new folders in `%LOCALAPPDATA%` (§14, Traps).
+- **After a free reset,** the forecast waits again (1 hour or 24 hours) before it speaks.
+- **Message order.** The four situations missing from the bottom-line list come first, because they mean there is no live number: Claude Code missing or too old, report changed, sign-in ended, reset due.
+- **No 5-hour window.** 100%, a full fire, an hourglass with no time beside it. "Starts with your next message" is added to the hover text.
+- **Test 3b's result** is saved in the log as "started a window" or "did not", with no numbers.
+- **Taskbar ring** uses Windows Forms' tray icon, which Windows includes.
+
+## 3. Features
+
+There are 21 features in steps 2 to 6. Step 1 is the repository itself.
+
+Rules for all of them:
+
+- A feature owns its files. Nobody else changes them while it is being built.
+- Tests go in the feature's own file, `tests/F##…Tests.cs`. The test program finds them by itself.
+- "Done" always includes: `build.ps1` and `test.ps1` pass, the privacy rules hold, the orchestrator has read the changes, and the result matches the spec and the design. The table lists what comes on top.
+
+### Step 2: rules without a screen
+
+| | F01 Shared parts | F02 Report reader |
+|---|---|---|
+| Goal | The data and names every feature uses (section 5 below) | Turn Claude Code's report into a reading, or say exactly why not |
+| Spec | §4, §6, §14 | §6, §14 report format, §4 last two situations |
+| Owns | `src/Core/Contracts.cs` | `src/Core/ReportReader.cs`, `tests/samples/*.jsonl` |
+| Needs | Nothing | F01 |
+| Tests | Default values; times are kept as UTC | Normal report; `limits` null; `rate_limits` null; no `session` entry; empty `resets_at`; one-model weekly limit; unknown kinds and fields; broken line; changed format; used over 100; sign-in end date |
+| Done | Matches section 5 exactly | No made-up report ever produces a guessed number, and text in the report is never read for numbers |
+
+| | F03 Look rules | F04 Forecast |
+|---|---|---|
+| Goal | Stage, logs, number colours, rounding, hourglass times, ring amount | Work out whether a limit runs out before its reset |
+| Spec | §4: what it shows, expressions, ring | §4: forecast rules |
+| Owns | `src/Core/LookRules.cs` | `src/Core/Forecast.cs` |
+| Needs | F01 | F01 |
+| Tests | Every edge: 0, 1, 10, 11, 25, 26, 60, 61, 100; week at 0; each of 7 logs; 59 and 61 minutes; 23 and 25 hours; no reset time | Silent before 1 hour and 24 hours; steady pace; fall of 4 and of 5 points; rounding to 5 minutes and 1 hour; both run out; nothing used; clock changed |
+| Done | Agrees with `campfire.html` for every whole percentage | Every example can be checked by hand |
+
+| | F05 Messages and situations |
+|---|---|
+| Goal | Choose the one message, the hover text and the state (live, faded, sign in, error) |
+| Spec | §4: bottom line, times, situations |
+| Owns | `src/Core/ScreenRules.cs` |
+| Needs | F01, F03, F04 |
+| Tests | Every message, and every pair to prove the order; every row of the situations table; 19 and 21 minutes old; reset time passed; 12-hour and 24-hour clocks; Indian time |
+| Done | One call turns a check result and the time now into everything the screen needs |
+
+### Step 3: campfire on the desktop, with sample numbers
+
+| | F06 Campfire drawing | F07 Campfire motion |
+|---|---|---|
+| Goal | Draw the scene from `campfire.html`, standing still | Add its movements |
+| Spec | §4, §14 `viewBox` trap | §4: animation, expressions |
+| Owns | `src/Ui/CampfireView.cs`, `src/Ui/Mascot.cs` | `src/Ui/CampfireMotion.cs` |
+| Needs | F01 | F06 |
+| Tests | Pictures of all four stages, week used up and each log count, saved into `build/` and compared side by side with the design | Every movement has the design's timing; stop leaves a sensible still picture; processor use measured for 60 seconds per stage |
+| Done | The orchestrator sees no difference at actual size and at 2.45 times | Under 2% of one core. If a stage can't meet it, its motion gets simpler |
+
+| | F08 Desktop window | F09 Sample mode |
+|---|---|---|
+| Goal | A see-through window that lives on the wallpaper | A hidden test menu that shows every situation, for your approval |
+| Spec | §4: hover, Sign in button, fading; §5 | §11, §12 step 3 |
+| Owns | `src/Ui/WidgetWindow.cs`, `src/Ui/Native.cs`, `src/app.manifest`, `src/AssemblyInfo.cs` | `src/App.cs`, `src/Ui/SampleMenu.cs` |
+| Needs | F01 | F05 to F08 |
+| Tests | On screen: covered by windows, visible after Win + D, no focus, not in Alt + Tab, drags over both screens, 100% to 200% scaling, one copy only | Every row in §4 can be reached, using only made-up numbers |
+| Done | All of these seen working on this laptop | You can run it with `--sample` and try it on your wallpaper |
+
+**Stop here.** The owner approves the look before step 4.
+
+### Step 4: real numbers
+
+| | F10 Save folder | F11 Claude Code runner |
+|---|---|---|
+| Goal | Keep position, look, last reading and a small error log | Start Claude Code exactly as §14 says, and return its report |
+| Spec | §7 rule 6 | §6, §7 rules 1, 3 and 4, §14 |
+| Owns | `src/Core/Store.cs` | `src/Core/ClaudeRunner.cs`, `tests/FakeClaude/` |
+| Needs | F01 | F01, F02 |
+| Tests | Save and load; damaged file; missing folder; the log can't hold a number, name or email and stays small | With a stand-in program: exact command, settings removed and added, 30-second stop of only that process, missing program, old version, sign-in command |
+| Done | Nothing is written anywhere else | A real check works, and other Claude Code processes are untouched |
+
+| | F12 Check timing | F13 Live numbers |
+|---|---|---|
+| Goal | Decide when the next check happens | Connect timing, runner, reader, saving and screen |
+| Spec | §6: how often; §5: click; §8: the rule if 3b fails | §4 situations, §8 test 3b, §6 |
+| Owns | `src/Core/CheckTiming.cs` | `src/LiveNumbers.cs`; takes over `src/App.cs` |
+| Needs | F01 | F05, F08 to F12 |
+| Tests | 5 and 15 minutes; after reset, wake and unlock; never while locked; waits grow to 1 hour; one click a minute; "no window, no check" switch | Whole flows with the stand-in program: normal, low, out, reset, no internet, sign-in ended and back again |
+| Done | No screen, clock or battery is needed to test it | Shows the same numbers as Claude's meter, and test 3b has a logged answer |
+
+### Step 5: living on Windows
+
+| | F14 Taskbar ring | F15 Position memory |
+|---|---|---|
+| Goal | A ring icon for the limit with less left | Remember a place for each set of screens |
+| Spec | §4: taskbar ring | §5 |
+| Owns | `src/Ui/TrayRing.cs` | `src/Core/PositionMemory.cs` |
+| Needs | F01, F03 | F01, F10 |
+| Tests | Pictures of the ring at 100, 50, 25, 10 and 0; hover text; icons are released | Laptop only; laptop plus monitor on the left with negative positions; monitor removed while the widget is on it; changed scaling; first start |
+| Done | Readable at 16 pixels on the dark taskbar | The widget can never end up off screen |
+
+| | F16 Motion pauses | F17 Menu |
+|---|---|---|
+| Goal | Stop the motion when nobody can see it | The right-click menu, and joining step 5 together |
+| Spec | §4: animation | §5: controls |
+| Owns | `src/Ui/MotionPauses.cs` | `src/Ui/WidgetMenu.cs`; takes over `src/App.cs` |
+| Needs | F07, F08 | F13 to F16 |
+| Tests | Covered, part covered, locked, battery saver, Windows animations off, turned off in the menu | All seven items, from the widget and from the ring; Quit leaves nothing running |
+| Done | Close to 0% processor when paused | Start with Windows is shown but greyed out until F18 is approved |
+
+**Stop here.** The owner approves F18 and F19 separately before either is added.
+
+| | F18 Start with Windows | F19 Firewall rule |
+|---|---|---|
+| Goal | Start after you sign in to Windows, if you turn it on | Block the widget's program from the internet |
+| Spec | §3, §5, §14 Traps | §7 rule 2 |
+| Owns | `src/Core/StartWithWindows.cs`; one line in `src/Ui/WidgetMenu.cs` | `tools/add-firewall-rule.ps1`, `tools/remove-firewall-rule.ps1` |
+| Needs | F17, Q1 | A built widget |
+| Tests | On and off; widget moved to another folder; started from File Explorer; real restart | The rule names only the widget's program; remove leaves nothing behind |
+| Done | It is off until you turn it on | You approve the Windows prompt yourself |
+
+### Step 6: the full day
+
+| | F20 Full-day test kit | F21 README and removal |
+|---|---|---|
+| Goal | Record a day of connections, memory and processor use | Short install and removal steps |
+| Spec | §11 | §7 rule 7, §10, §11, §12 step 6 |
+| Owns | `tools/watch-day.ps1` | `README.md`, `THIRD_PARTY_NOTICES.md` |
+| Needs | F01 to F19 | F01 to F20 |
+| Tests | A trial run catches a test program that does connect | Follow the removal steps, then check that nothing is left |
+| Done | One full day: no connections from the widget, under 60 MB | Someone new could follow it |
+
+## 4. Order
+
+One worker at a time, except where "together" is written. Those pairs share no files, and only one of the two opens a window.
+
+| Step | Branch | Order | Suggested model |
+|---|---|---|---|
+| 2 | `step-2-rules` | F01, then F02 + F03 together, then F04, then F05 | Smaller for F01 and F03 |
+| 3 | `step-3-campfire` | F06 + F08 together, then F07, then F09. **Stop** | Stronger for F06 to F08 |
+| 4 | `step-4-real-numbers` | F10 + F11 together, then F12, then F13 | Smaller for F10 and F12 |
+| 5 | `step-5-windows` | F14 + F15 together, then F16, then F17. **Stop.** F18, F19 | Smaller for F14, F15 and F18 |
+| 6 | `step-6-full-day` | F20, the full day, F21 | Smaller for both |
+
+Each feature uses its own branch, such as `f02-report-reader`, in a worktree under `.worktrees/`. Usage is checked before every worker starts, and work stops at 80% of either limit.
+
+## 5. Shared parts
+
+Agreed names, in the namespace `Campfire`. F01 writes the data types. The feature in brackets writes each function. Times are UTC inside the program and become local only when shown. Every function that needs the time takes it as an input, so tests can choose it.
+
+```csharp
+public enum CheckOutcome { Ok, NoLimits, Failed, TimedOut, SignInEnded, ClaudeMissing, ClaudeTooOld, ReportChanged }
+public enum Stage { Low, Medium, High, Exhausted }
+public enum Tone { White, Amber, Red }
+public enum ScreenState { Live, Faded, SignIn, Error }
+
+public sealed class Limit                 // one limit, as reported
+{
+    public string Name;                   // "5-hour", "Weekly", or a model's name
+    public double UsedPercent;
+    public DateTime? ResetsAtUtc;         // null: no window is running
+}
+public sealed class Reading
+{
+    public DateTime TakenAtUtc;
+    public Limit FiveHour;                // null: no 5-hour window in the report
+    public Limit Weekly;
+    public List<Limit> ModelWeekly;       // hover text only
+    public DateTime? SignInEndsUtc;
+}
+public sealed class CheckResult
+{
+    public CheckOutcome Outcome;
+    public Reading Reading;               // null unless Outcome is Ok
+}
+public sealed class ForecastMemory        // where the average pace starts
+{
+    public DateTime StartUtc;
+    public double UsedAtStart;
+    public DateTime? ResetsAtUtc;
+    public double LastUsed;
+}
+public sealed class LimitView
+{
+    public int Left;
+    public Tone Tone;
+    public string ResetText;              // "4h", "6d" or ""
+    public bool ResetBright;
+}
+public sealed class ScreenModel           // everything the campfire, window and ring draw
+{
+    public ScreenState State;
+    public Stage Stage;
+    public int Logs;                      // 0 to 7
+    public LimitView FiveHour;
+    public LimitView Weekly;
+    public string PlateText;              // replaces the numbers when not null
+    public string Message;                // the bottom line
+    public string HoverText;
+    public int RingLeft;
+    public Tone RingTone;
+}
+public sealed class Settings
+{
+    public Dictionary<string, Point> Places;   // one for each set of screens
+    public bool Animation;
+    public bool AlwaysOnTop;
+    public bool? CheckStartsWindow;            // test 3b: null until settled
+}
+```
+
+| Function | Written in |
+|---|---|
+| `CheckResult ReportReader.Read(string output, DateTime nowUtc)` | F02 |
+| `int LookRules.Left(double used)`, `Stage StageFor(int fiveHourLeft, int weekLeft)`, `int Logs(int weekLeft)`, `Tone ToneFor(int left)`, `string HoursText(...)`, `string DaysText(...)` | F03 |
+| `ForecastMemory Forecast.Update(ForecastMemory old, Limit now, DateTime nowUtc, TimeSpan window)`, `DateTime? Forecast.RunsOutUtc(...)` | F04 |
+| `ScreenModel ScreenRules.Build(CheckResult last, Reading lastGood, ForecastMemory five, ForecastMemory week, DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)` | F05 |
+| `CampfireView.Show(ScreenModel model)` | F06 |
+| `CampfireMotion.Start(CampfireView view)`, `Stop()` | F07 |
+| `WidgetWindow.Show(ScreenModel model)`; events `Clicked`, `Moved`, `MenuRequested`, `SignInRequested` | F08 |
+| `Store.LoadSettings()`, `SaveSettings(...)`, `LoadLast()`, `SaveLast(...)`, `LogError(DateTime, CheckOutcome)` | F10 |
+| `CheckResult ClaudeRunner.Check()`, `void ClaudeRunner.StartSignIn()` | F11 |
+| `DateTime? CheckTiming.Next(TimingState state, DateTime nowUtc)`; null means don't check | F12 |
+| `TrayRing.Show(ScreenModel model)` | F14 |
+| `Point PositionMemory.Place(Settings settings, IList<ScreenArea> screens, Size widget)` | F15 |
+| `bool MotionPauses.ShouldMove` and event `Changed` | F16 |
+
+A worker who needs a change here asks the orchestrator, who changes this section first.
+
+## 6. Flows
+
+Each is tested from start to finish by the orchestrator once its last feature is accepted.
+
+| Flow | What happens | Features |
+|---|---|---|
+| A. First start and sign-in | Widget appears top right → first check says there is no sign-in → **Sign in** button → Claude Code opens your browser → you finish there → the next check shows numbers | F01, F02, F05, F06, F08, F10, F11, F12, F13, F15 |
+| B. Normal check | Timer → Claude Code starts, asks Anthropic, returns the report and closes → percentages and times are kept, the rest is dropped → campfire, message and ring update → reading saved | F01 to F08, F10 to F14 |
+| C. A limit running low | 25% left: amber, worried face, small fire. 10% left: red. The message gives the forecast or the percentage left | F03 to F07, F14 |
+| D. A limit running out | 0%: smoke and embers, sleeping mascot, bright reset time. If the week runs out there are no logs either | F03, F05, F06, F07, F14 |
+| E. A reset | Reset time passes → "Reset due, checking" → a check straight away → new numbers. A fall of 5 points earlier than expected restarts the forecast | F02, F04, F05, F12, F13 |
+| F. No internet | Report comes back with no limits → old numbers stay, with their time → after 20 minutes it fades → waits grow up to 1 hour → recovers by itself | F02, F05, F08, F10, F12, F13 |
+| G. The sign-in ending | 3 days before: "Sign in again by Thursday" → ended: still picture and **Sign in** button → as flow A | F02, F05, F07, F08, F11, F13 |
+| H. Moving, or unplugging the monitor | Drag → place saved for this set of screens → monitor unplugged → moves to the laptop screen → plugged in → goes back | F08, F10, F15 |
+| I. Quitting or removing | Quit stops the widget and only its own Claude Code process. Removing: turn off start with Windows, quit, remove the firewall rule, delete the program, its folder and `.claude-campfire` | F11, F17, F18, F19, F21 |
+| J. Claude Code missing, old or changed | One sentence says what is wrong and what to do. No numbers are shown as live | F02, F05, F08, F11 |
+| K. Lock, sleep and battery | Locked: no checks and no motion. Waking or unlocking: check straight away. On battery: every 15 minutes. Battery saver: motion stops | F12, F13, F16 |
+| L. Test 3b | After a reset, with no Claude in use, the widget checks, waits two minutes and checks again, then logs the answer. If a check starts a window, it stops checking while none is running | F10, F12, F13 |
+
+## 7. Coverage check
+
+| Spec | Covered by |
+|---|---|
+| §1 goal, §2 decisions | All features; the ring is F14 |
+| §3 included | Usage and resets F02, F03. Forecast F04. Look F06, F07. Ring F14. Drag F08, F15. Always on top F08, F17. Start with Windows F18. Sign-in reminder F05 |
+| §3 one-model weekly limit | F02, F05 |
+| §4 what it shows | F03, F05, F06, F08 |
+| §4 expressions | F03, F06, F07 |
+| §4 animation | F07, F16, F17 |
+| §4 bottom line, situations | F05, F08, F09 |
+| §4 forecast | F04 |
+| §4 taskbar ring | F14 |
+| §5 position and controls | F08, F12 (click), F15, F17 |
+| §6 the call | F02, F11 |
+| §6 how often | F12, F13 |
+| §7 rule 1, no internet code | `test.ps1` scan, every review, F20 |
+| §7 rule 2, firewall | F19 |
+| §7 rules 3 and 4 | F11, every review |
+| §7 rule 5 | `build.ps1` uses only Windows parts |
+| §7 rule 6, one folder | F10; see Q1 |
+| §7 rule 7, removal | F18, F19, F21 |
+| §8 test 3b | F12, F13, flow L |
+| §9 sign-in about monthly, format changes | F05, F02 |
+| §10 borrowed code | F21; checked in every review |
+| §11 finished | F09 (situations), F20 (day, memory), F21 (removal), flows F, H and K |
+| §14 traps | F06, F08, F10, F11, F18 |
+
+**Left out on purpose** (§3): phone version, history charts, sound or pop-up alerts, usage credits, light theme, several accounts, automatic updates.
+
+**Conflict not settled:** §14 says to keep the repository private, and §4 says sharing the mascot needs Anthropic's permission. The owner has since asked for a public repository. Nothing goes online until the owner has settled this.
+
+## 8. Risks
+
+| Risk | What we do |
+|---|---|
+| We have not seen the report with no 5-hour window, or with the sign-in ended | F02 accepts what the spec describes. F11 tries an empty profile to see the second one. Made-up samples are replaced only by cleaned ones |
+| Staying visible after Win + D while other windows can cover it has no official Windows setting | F08 proves this first, before the rest of the window |
+| See-through windows are drawn by the processor, which may break the 2% target | F07 measures early and lowers the frame rate or simplifies the motion |
+| A program of this kind can use close to 60 MB | Measured in F09 already, not left until step 6 |
+| Building uses the same Claude limits the widget shows | Usage check before every worker, stop at 80% |
+
+## 9. Status
+
+| Step | Status |
+|---|---|
+| 1. Project setup | In review: waiting for the owner |
+| 2. Rules without a screen: F01 to F05 | Waiting |
+| 3. Campfire with sample numbers: F06 to F09 | Waiting |
+| 4. Real numbers: F10 to F13 | Waiting |
+| 5. Living on Windows: F14 to F19 | Waiting |
+| 6. Full day and README: F20, F21 | Waiting |
