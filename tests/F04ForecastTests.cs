@@ -59,6 +59,12 @@ namespace Campfire.Tests
             MemoryIs(At(9, 54, 59), 0, At(14, 54, 59), 61, Update(M(), 61, At(12, 5), At(14, 54, 59)));
         }
 
+        public static void NormalCheckAfterFreeResetKeepsItsStart()
+        {
+            MemoryIs(At(12, 30), 5, At(15), 20, Update(AfterFreeReset(), 20, At(12, 35), At(15)));
+            MemoryIs(Day(3), 10, Day(8), 20, Forecast.Update(Memory(Day(3), 10, Day(8), 10), Used(20, Day(8)), Day(4), Week));
+        }
+
         public static void ClockMovedBackIsSameWindow()
         {
             MemoryIs(At(10), 0, At(15), 60, Update(M(), 60, At(9), At(15)));
