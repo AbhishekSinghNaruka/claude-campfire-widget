@@ -1,0 +1,260 @@
+// Turns a check result and the time now into everything the screen needs (SPEC.md section 4).
+// Pure functions: no state, no clock reads, no I/O, and nothing passed in is changed.
+// The caller passes the time zone and culture in, so the machine's own are never used.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Campfire
+{
+    public static class ScreenRules
+    {
+        private const string FiveHourName = "5-hour";
+        private const string WeekName = "Weekly";
+        private const string ResetDueText = "Reset due, checking";
+        private const int LowLeft = 25;
+
+        private static readonly TimeSpan FiveHourWindow = TimeSpan.FromHours(5);
+        private static readonly TimeSpan WeekWindow = TimeSpan.FromDays(7);
+        private static readonly TimeSpan OldAfter = TimeSpan.FromMinutes(20);
+        private static readonly TimeSpan SignInNotice = TimeSpan.FromDays(3);
+        private static readonly TimeSpan OneDay = TimeSpan.FromDays(1);
+
+        public static ScreenModel Build(CheckResult last, Reading lastGood, ForecastMemory five, ForecastMemory week,
+            DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
+        {
+            Reading reading = lastGood;
+            if (reading == null && last != null && last.Outcome == CheckOutcome.Ok) reading = last.Reading;
+            if (reading != null && reading.Weekly == null) reading = null;
+
+            // These four come first: they mean there is no live number, whatever was read before.
+            if (last != null)
+            {
+                switch (last.Outcome)
+                {
+                    case CheckOutcome.ClaudeMissing:
+                        return NoNumbers(ScreenState.Error, "Claude Code not found",
+                            "Claude Code wasn't found: install it, then click the widget to check again.");
+                    case CheckOutcome.ClaudeTooOld:
+                        return NoNumbers(ScreenState.Error, "Claude Code too old",
+                            "Claude Code is too old: update it, then click the widget to check again.");
+                    case CheckOutcome.ReportChanged:
+                        return NoNumbers(ScreenState.Error, "Report changed",
+                            "Claude Code's report changed. The widget needs an update.");
+                    case CheckOutcome.SignInEnded:
+                        return NoNumbers(ScreenState.SignIn, "Sign in", "Sign in to see your usage");
+                }
+            }
+
+            if (reading == null)
+            {
+                if (last == null) return NoNumbers(ScreenState.Error, "Checking", "Checking your usage");
+                if (last.Outcome == CheckOutcome.NoLimits)
+                    return NoNumbers(ScreenState.Error, "No internet", "No internet. The widget will try again");
+                return NoNumbers(ScreenState.Error, "Can't update", "Can't update. The widget will try again");
+            }
+
+            ScreenModel model = Numbers(reading, nowUtc);
+            string taken = DayAndTime(reading.TakenAtUtc, reading.TakenAtUtc, nowUtc, zone, culture);
+            bool old = (nowUtc - reading.TakenAtUtc).Duration() > OldAfter;
+            model.State = old ? ScreenState.Faded : ScreenState.Live;
+            model.PlateText = old ? "From " + taken : null;
+
+            if (IsDue(reading.FiveHour, nowUtc) || IsDue(reading.Weekly, nowUtc))
+            {
+                model.State = ScreenState.Faded;
+                model.PlateText = ResetDueText;
+                model.Message = ResetDueText;
+            }
+            else if (last != null && last.Outcome == CheckOutcome.NoLimits)
+                model.Message = "No internet. These numbers are from " + taken;
+            else if (last != null && (last.Outcome == CheckOutcome.Failed || last.Outcome == CheckOutcome.TimedOut))
+                model.Message = "Can't update. These numbers are from " + taken;
+            else if (old)
+                model.Message = "These numbers are from " + taken;
+            else
+                model.Message = LiveMessage(model, reading, five, week, nowUtc, zone, culture);
+
+            model.HoverText = Hover(model.Message, taken, reading, nowUtc, zone, culture);
+            return model;
+        }
+
+        // A screen without numbers. The mascot is still and the logs and ring are empty.
+        private static ScreenModel NoNumbers(ScreenState state, string plate, string message)
+        {
+            return new ScreenModel
+            {
+                State = state,
+                Stage = Stage.Exhausted,
+                Logs = 0,
+                PlateText = plate,
+                Message = message,
+                HoverText = message,
+                RingLeft = 0,
+                RingTone = Tone.White
+            };
+        }
+
+        private static ScreenModel Numbers(Reading reading, DateTime nowUtc)
+        {
+            // Only a missing 5-hour window means 100% left.
+            int fiveLeft = reading.FiveHour == null ? 100 : LookRules.Left(reading.FiveHour.UsedPercent);
+            int weekLeft = LookRules.Left(reading.Weekly.UsedPercent);
+            DateTime? fiveReset = reading.FiveHour == null ? null : reading.FiveHour.ResetsAtUtc;
+            DateTime? weekReset = reading.Weekly.ResetsAtUtc;
+            int ring = LookRules.RingLeft(fiveLeft, weekLeft);
+
+            return new ScreenModel
+            {
+                Stage = LookRules.StageFor(fiveLeft, weekLeft),
+                Logs = LookRules.Logs(weekLeft),
+                FiveHour = View(fiveLeft, LookRules.HoursText(Capped(fiveReset, nowUtc, FiveHourWindow), nowUtc)),
+                Weekly = View(weekLeft, LookRules.DaysText(Capped(weekReset, nowUtc, WeekWindow), nowUtc)),
+                RingLeft = ring,
+                RingTone = LookRules.ToneFor(ring)
+            };
+        }
+
+        private static LimitView View(int left, string resetText)
+        {
+            return new LimitView
+            {
+                Left = left,
+                Tone = LookRules.ToneFor(left),
+                ResetText = resetText,
+                ResetBright = left == 0
+            };
+        }
+
+        // The hourglass never shows more than the window.
+        private static DateTime? Capped(DateTime? resetsAtUtc, DateTime nowUtc, TimeSpan window)
+        {
+            if (resetsAtUtc == null || resetsAtUtc.Value <= nowUtc + window) return resetsAtUtc;
+            return nowUtc + window;
+        }
+
+        private static bool IsDue(Limit limit, DateTime nowUtc)
+        {
+            return limit != null && limit.ResetsAtUtc != null && limit.ResetsAtUtc.Value <= nowUtc;
+        }
+
+        // The message when the numbers are live. The first that applies wins.
+        private static string LiveMessage(ScreenModel model, Reading reading, ForecastMemory five, ForecastMemory week,
+            DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
+        {
+            int fiveLeft = model.FiveHour.Left;
+            int weekLeft = model.Weekly.Left;
+
+            if (fiveLeft == 0 && weekLeft == 0) return "Both limits reached";
+            if (fiveLeft == 0) return "5-hour limit reached. Weekly still has " + weekLeft + "% left";
+            if (weekLeft == 0) return "Weekly limit reached. 5-hour still has " + fiveLeft + "% left";
+
+            string forecast = ForecastMessage(reading, five, week, nowUtc, zone, culture);
+            if (forecast != null) return forecast;
+
+            if (Math.Min(fiveLeft, weekLeft) <= LowLeft)
+            {
+                if (fiveLeft <= weekLeft) return FiveHourName + " has " + fiveLeft + "% left";
+                return WeekName + " has " + weekLeft + "% left";
+            }
+
+            if (reading.SignInEndsUtc != null)
+            {
+                DateTime ends = reading.SignInEndsUtc.Value;
+                if (ends > nowUtc && ends - nowUtc <= SignInNotice)
+                    return "Sign in again by " + Format(Local(ends, zone), "dddd", culture);
+            }
+            return "On track until both resets";
+        }
+
+        // Null when neither limit is forecast to run out, or the time to show has already passed.
+        private static string ForecastMessage(Reading reading, ForecastMemory five, ForecastMemory week,
+            DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
+        {
+            // Worked out from when the reading was taken, so it doesn't slide between checks.
+            DateTime? fiveOut = Forecast.RunsOutUtc(five, reading.FiveHour, reading.TakenAtUtc, FiveHourWindow);
+            DateTime? weekOut = Forecast.RunsOutUtc(week, reading.Weekly, reading.TakenAtUtc, WeekWindow);
+            if (fiveOut == null && weekOut == null) return null;
+
+            bool isWeek = fiveOut == null || (weekOut != null && weekOut.Value < fiveOut.Value);
+            DateTime runsOut = isWeek ? weekOut.Value : fiveOut.Value;
+            Limit limit = isWeek ? reading.Weekly : reading.FiveHour;
+            TimeSpan step = isWeek ? TimeSpan.FromHours(1) : TimeSpan.FromMinutes(5);
+
+            // Rounded on the local clock, then applied to UTC, which stays right when the clocks change.
+            DateTime local = Local(runsOut, zone);
+            DateTime shown = runsOut + (Forecast.Round(local, step) - local);
+            if (shown >= limit.ResetsAtUtc.Value) shown -= step;
+            if (shown <= nowUtc) return null;
+
+            DateTime shownLocal = Local(shown, zone);
+            string pattern = culture.DateTimeFormat.ShortTimePattern;
+            if (isWeek && pattern.Contains("h") && pattern.Contains("t") && pattern.Contains(":mm"))
+                pattern = pattern.Replace(":mm", "");
+
+            string day = shown - nowUtc < OneDay ? "" : Format(shownLocal, "ddd", culture) + ", ";
+            return (isWeek ? WeekName : FiveHourName) + " may run out " + day + "about "
+                + Format(shownLocal, pattern, culture);
+        }
+
+        private static string Hover(string message, string taken, Reading reading, DateTime nowUtc,
+            TimeZoneInfo zone, CultureInfo culture)
+        {
+            var lines = new List<string>();
+            lines.Add(message);
+            lines.Add(reading.FiveHour == null
+                ? FiveHourName + ": 100% left. Starts with your next message"
+                : LimitLine(FiveHourName, reading.FiveHour, nowUtc, zone, culture));
+            lines.Add(LimitLine(WeekName, reading.Weekly, nowUtc, zone, culture));
+            if (reading.ModelWeekly != null)
+            {
+                foreach (Limit model in reading.ModelWeekly)
+                {
+                    if (model == null || string.IsNullOrWhiteSpace(model.Name)) continue;
+                    lines.Add(LimitLine(model.Name, model, nowUtc, zone, culture));
+                }
+            }
+            lines.Add("Last good check " + taken);
+            return string.Join("\n", lines);
+        }
+
+        private static string LimitLine(string name, Limit limit, DateTime nowUtc, TimeZoneInfo zone,
+            CultureInfo culture)
+        {
+            if (IsDue(limit, nowUtc)) return name + ": " + ResetDueText;
+
+            string line = name + ": " + LookRules.Left(limit.UsedPercent) + "% left";
+            if (limit.ResetsAtUtc == null) return line;
+
+            // Reports may say 14:59:59.9, so the time shown is the nearest minute.
+            DateTime reset = limit.ResetsAtUtc.Value;
+            DateTime local = Local(reset, zone);
+            DateTime toMinute = reset + (Forecast.Round(local, TimeSpan.FromMinutes(1)) - local);
+            return line + ", resets " + DayAndTime(toMinute, reset, nowUtc, zone, culture);
+        }
+
+        // The time, with the day or date when it is far from now. exactUtc decides how far.
+        private static string DayAndTime(DateTime shownUtc, DateTime exactUtc, DateTime nowUtc, TimeZoneInfo zone,
+            CultureInfo culture)
+        {
+            DateTime local = Local(shownUtc, zone);
+            string time = Format(local, culture.DateTimeFormat.ShortTimePattern, culture);
+            if ((exactUtc - nowUtc).Duration() < OneDay) return time;
+
+            string dayPattern = nowUtc - exactUtc >= WeekWindow ? culture.DateTimeFormat.ShortDatePattern : "ddd";
+            return Format(local, dayPattern, culture) + " " + time;
+        }
+
+        private static DateTime Local(DateTime utc, TimeZoneInfo zone)
+        {
+            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
+        }
+
+        private static string Format(DateTime local, string pattern, CultureInfo culture)
+        {
+            // A single letter would be read as a standard format; % makes it a custom one.
+            return local.ToString(pattern.Length == 1 ? "%" + pattern : pattern, culture);
+        }
+    }
+}
