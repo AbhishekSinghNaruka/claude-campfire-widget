@@ -2,10 +2,9 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\compare-campfire.ps1
 # Edge draws docs/campfire.html without a window, without internet and with a profile of its own.
 # Everything is written into build\f06. Letters never match exactly, so small differences are normal.
-param([string]$Folder)     # where the ours- pictures are, if not in build\f06
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-if (-not $Folder) { $Folder = Join-Path $root 'build\f06' }
+$folder = Join-Path $root 'build\f06'
 $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
 $dot = [Globalization.CultureInfo]::InvariantCulture
 
@@ -20,13 +19,13 @@ $scales = @(@('1', 2.0, 1.2), @('2.45', 4.5, 3.0))
 
 if (-not (Test-Path $edge)) { Write-Host "Microsoft Edge is missing: $edge"; exit 1 }
 $missing = @($pictures | ForEach-Object { $name = $_[0]; $scales | ForEach-Object { "ours-$name-$($_[0]).png" } } |
-    Where-Object { -not (Test-Path (Join-Path $Folder $_)) })
+    Where-Object { -not (Test-Path (Join-Path $folder $_)) })
 if ($missing.Count -gt 0) {
-    Write-Host "Missing in ${Folder}: $($missing -join ', ')"
+    Write-Host "Missing in ${folder}: $($missing -join ', ')"
     Write-Host 'Run test.ps1 first. It draws our pictures.'
     exit 1
 }
-$Folder = (Resolve-Path $Folder).ProviderPath
+$folder = (Resolve-Path $folder).ProviderPath
 
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
@@ -131,12 +130,12 @@ s.querySelectorAll('*').forEach(e=>{const k=getComputedStyle(e).animationName;if
 $html = [IO.File]::ReadAllText((Join-Path $root 'docs\campfire.html'))
 $end = $html.LastIndexOf('</body>')
 if ($end -lt 0) { Write-Host 'docs\campfire.html has no </body>'; exit 1 }
-$design = Join-Path $Folder 'design.html'
+$design = Join-Path $folder 'design.html'
 [IO.File]::WriteAllText($design, $html.Insert($end, $script), (New-Object Text.UTF8Encoding $false))
 $address = ([Uri]$design).AbsoluteUri
 
-$userData = Join-Path $Folder ('edge-' + [Guid]::NewGuid().ToString('N'))
-$raw = Join-Path $Folder 'edge-raw.png'
+$userData = Join-Path $folder ('edge-' + [Guid]::NewGuid().ToString('N'))
+$raw = Join-Path $folder 'edge-raw.png'
 
 function Save-Design([string]$url, [string]$file, [int]$width, [int]$height) {
     if (Test-Path $raw) { Remove-Item $raw }
@@ -149,9 +148,14 @@ function Save-Design([string]$url, [string]$file, [int]$width, [int]$height) {
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
     $start.RedirectStandardError = $true          # it logs harmless update errors
-    $process = [Diagnostics.Process]::Start($start)
-    $log = $process.StandardError.ReadToEndAsync()
-    if (-not $process.WaitForExit(30000)) { $process.Kill(); throw "Edge took too long for $file" }
+    $process = $null
+    try {
+        $process = [Diagnostics.Process]::Start($start)
+        $log = $process.StandardError.ReadToEndAsync()
+        # Short waits, so that Ctrl+C works.
+        for ($i = 0; -not $process.WaitForExit(100); $i++) { if ($i -ge 300) { throw "Edge took too long for $file" } }
+    }
+    finally { if ($process -and -not $process.HasExited) { $process.Kill() } }
     $wait = [Diagnostics.Stopwatch]::StartNew()
     while (-not (Test-Path $raw) -and $wait.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 100 }
     if (-not (Test-Path $raw)) { throw "Edge drew no picture for $file" }
@@ -168,8 +172,8 @@ try {
         $names = @(); $theirs = @(); $ours = @()
         foreach ($p in $pictures) {
             $label = "$($p[0])-$($scale[0])"
-            $their = Join-Path $Folder "design-$label.png"
-            $our = Join-Path $Folder "ours-$label.png"
+            $their = Join-Path $folder "design-$label.png"
+            $our = Join-Path $folder "ours-$label.png"
             Save-Design "$address#a=$($p[1])&b=$($p[2])&h=$($p[3])&d=$($p[4])&s=$($scale[0])" $their $width $height
             $result = [CampfirePictures]::Compare($their, $our, $width, $height)
             $line = [string]::Format($dot, '{0,-12} average {1:0.00} (at most {2:0.0}), clearly different {3:0.00}% (at most {4:0.0}%)',
@@ -178,14 +182,14 @@ try {
             Write-Host $line
             $names += "$($p[0]): design left, ours right"; $theirs += $their; $ours += $our
         }
-        $sheet = Join-Path $Folder "pair-$($scale[0]).png"
+        $sheet = Join-Path $folder "pair-$($scale[0]).png"
         [CampfirePictures]::Sheet($sheet, $names, [string[][]]@($theirs, $ours), $walls, $width, $height, 1)
         Write-Host "Sheet: $sheet"
     }
 
-    $extras = @(Get-ChildItem $Folder -Filter 'extra-*.png' | Sort-Object Name)
+    $extras = @(Get-ChildItem $folder -Filter 'extra-*.png' | Sort-Object Name)
     if ($extras.Count -gt 0) {
-        $sheet = Join-Path $Folder 'extras.png'
+        $sheet = Join-Path $folder 'extras.png'
         $files = [string[]]@($extras | ForEach-Object { $_.FullName })
         $names = [string[]]@($extras | ForEach-Object { $_.BaseName })
         [CampfirePictures]::Sheet($sheet, $names, [string[][]]@(, $files), $walls, 352, 272, 1)
@@ -193,6 +197,10 @@ try {
     }
 }
 finally {
+    # Only the Edge started here has this profile's name in its command line.
+    Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" |
+        Where-Object { $_.CommandLine -and $_.CommandLine.Contains($userData) } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     if (Test-Path $raw) { Remove-Item $raw }
     # Edge may hold its files for a moment after it closes.
     for ($try = 0; (Test-Path $userData) -and $try -lt 20; $try++) {
