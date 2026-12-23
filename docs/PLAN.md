@@ -317,3 +317,38 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
+
+## 10. Agent workflow (proposed, waiting for the owner's choice)
+
+### Suggested: small teams, inside the current rules
+
+| Role | How many | What it does | What it can't do |
+|---|---|---|---|
+| Orchestrator (the local thread) | 1 | Writes briefs, reads every change, runs the tests, has the final say, merges | Write feature code |
+| Developer | 1 for each feature | Builds the feature and its tests in its own worktree | Merge, start agents, touch other files |
+| Reviewer | 1 for each feature, 2 for F08, F10, F11, F13, F18 and F19 | Starts fresh, without the developer's explanation. Tries to prove the work wrong against the spec, the design and the privacy rules | Change code |
+
+For each feature:
+
+1. **Brief.** The orchestrator checks usage, then writes the brief: goal, spec sections, files, shared parts, tests, what done means, privacy rules.
+2. **Build.** The developer writes code and tests in its worktree, and commits.
+3. **Review.** A reviewer reads the changes, runs the tests, and lists problems with the file, the line and how to make each one happen. In the six features with two reviewers, one checks correctness and the other checks privacy and Windows behaviour.
+4. **Fix.** The orchestrator drops false alarms and sends the rest to the same developer. After two failed rounds it stops and asks the owner.
+5. **Final say.** The orchestrator reads the changes and runs the tests itself. A reviewer's "looks good" is not proof.
+6. **Combine.** It merges into the step's branch and tests whole flows. The owner accepts each step before it goes into `main`.
+
+At most two agents run at once, reviewers included. Usage is checked before every agent, and work stops at 80% of either limit.
+
+### Fuller swarm: needs rule changes
+
+Each feature gets a lead, two developers and two reviewers, and two features run together. That is up to 10 agents at once. It would need three rules changed: at most two at once, agents may not start agents, and one worker for each feature. It has not been checked whether agents here can start their own agents.
+
+### Compared
+
+| | Small teams | Fuller swarm |
+|---|---|---|
+| Agent runs for 21 features, before any fixes | 48 (21 developers, 27 reviewers) | 105 (21 leads, 42 developers, 42 reviewers) |
+| Most at once | 2 | 10 |
+| Rules to change | None | 3 |
+
+Most features are one or two files, so a second developer would mostly wait or collide with the first. The second pair of eyes is what finds mistakes. Real usage for each agent is unknown until F01 is done, so the orchestrator records it before and after F01 and reports it.
