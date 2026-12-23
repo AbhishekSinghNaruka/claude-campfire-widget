@@ -346,7 +346,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 |---|---|
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | F01 to F05 accepted, whole step tested. Waiting for the owner's yes to go into `main` |
-| 3. Campfire with sample numbers: F06 to F09 | F06 in review. F08 built, waiting for review. F07 and F09 waiting |
+| 3. Campfire with sample numbers: F06 to F09 | F06 accepted. F08 built and joined on branch f08-review (217 tests pass), waiting for its three reviewers. F07 and F09 waiting. Paused on 23 December 2026 at 87% of the 5-hour limit |
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
