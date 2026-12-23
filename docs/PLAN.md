@@ -1,6 +1,6 @@
 # Claude Campfire: plan
 
-**Status: approved by the owner on 23 December 2026.** Step 2 starts once the owner has seen the workflow in section 10. No widget code is written yet.
+**Status: approved by the owner on 23 December 2026.** The agent workflow in section 10 was approved the same day. Step 2 is being built.
 
 [SPEC.md](SPEC.md) decides what the widget does and [campfire.html](campfire.html) decides how it looks. This file splits the work into features, and records their status: waiting, building, in review, accepted. "§" means a section of the spec.
 
@@ -312,7 +312,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | Step | Status |
 |---|---|
 | 1. Project setup | Accepted, in `main` |
-| 2. Rules without a screen: F01 to F05 | Waiting |
+| 2. Rules without a screen: F01 to F05 | F01 building. F02 to F05 waiting |
 | 3. Campfire with sample numbers: F06 to F09 | Waiting |
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
