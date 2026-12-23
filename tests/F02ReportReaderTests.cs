@@ -38,10 +38,11 @@ namespace Campfire.Tests
             { "2030-01-01T15:00:00.1Z", At(1, 15).AddTicks(1000000) },
             { "2030-01-01T15:00:00.123456+00:00", At(1, 15).AddTicks(1234560) },
             { "2030-01-01T20:30:00.1234567+05:30", At(1, 15).AddTicks(1234567) },
+            { "2000-01-01T00:00:00Z", new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc) },       // the earliest one accepted
             { "2028-02-29T23:59:59Z", new DateTime(2028, 2, 29, 23, 59, 59, DateTimeKind.Utc) },   // past, leap day
         };
 
-        // Text in any other shape, as it stands between the quotes in the JSON.
+        // Text in any other shape, or before the year 2000 in UTC, as it stands between the quotes in the JSON.
         private static readonly string[] BadDates =
         {
             "soon", "2030-01-01", "1893510000", "15:00:00Z",
@@ -52,6 +53,7 @@ namespace Campfire.Tests
             "2030-01-01T15:00:00.Z", "2030-01-01T15:00:00.12345678Z", "2030-01-01T15:00:00,5Z",
             "2030-13-01T15:00:00Z", "2030-02-30T15:00:00Z", "2030-01-01T25:00:00Z", "2030-01-01T15:60:00Z",
             " 2030-01-01T15:00:00Z", "2030-01-01T15:00:00Z ", "2030-01-01T15:00:00Z\\n", "2030-01-01T15:00:00Zx",
+            "1999-12-31T23:59:59Z", "2000-01-01T00:00:00+05:30", "0001-01-01T00:00:00Z", "0001-01-01T00:00:00+14:00",
             "01/01/2030 15:00:00", "\\/Date(1893510000000)\\/"   // Windows' own JSON reader turns this one into a date
         };
 
@@ -162,7 +164,7 @@ namespace Campfire.Tests
             foreach (string usage in new[] { Usage("null"), Usage("[]"), UsageRates("null") })
             {
                 Is(CheckOutcome.NoLimits, usage, "no result line");
-                foreach (string date in new[] { null, "null", "''", "'2029-01-01'", "'1893488400'", "1", "true", "{}", Future,
+                foreach (string date in new[] { null, "null", "''", "'2029-01-01'", "'1893488400'", "'1999-12-31T23:59:59Z'", "1", "true", "{}", Future,
                     "'2030-01-01T12:00:01Z'", "'2030-01-01T17:30:01+05:30'", "1893499201", "1893499200001" })
                     Is(CheckOutcome.NoLimits, usage + "\n" + Result(date), "sign-in end " + date);
                 foreach (string date in new[] { Past, "'2030-01-01T12:00:00Z'", "'2030-01-01T17:30:00+05:30'",
@@ -268,16 +270,32 @@ namespace Campfire.Tests
             IsNormal(Ok(Usage("[" + Weekly + "," + Session + "]"), "other order"), "other order");
         }
 
+        // Without a session entry, any group but "weekly" may be the 5-hour limit under a new name.
         public static void NoSessionEntry()
         {
-            foreach (string other in new[] { "", ",{'kind':'new'}", ",{'kind':'Session','group':'Session'}", ",{'kind':'new','group':null}" })
+            string odd = ",{'kind':'new','group':'weekly','percent':'many','resets_at':'soon'}";
+            foreach (string other in new[] { "", ",{'kind':'new','group':'weekly'}", odd, odd + odd })
+                IsWeeklyOnly(Ok(Usage("[" + Weekly + other + "]"), "no session" + other), "no session" + other);
+
+            // The group of weekly_all itself doesn't count.
+            foreach (string group in new[] { "'session'", "'other'", "null" })
+                IsWeeklyOnly(Ok(Usage("[" + Weekly.Replace("'group':'weekly'", "'group':" + group) + "]"), group), "weekly_all in group " + group);
+
+            Reading r = Ok(Usage("[" + Weekly + "," + Model("'Example'", "10", Future) + "]"), "no session, one model");
+            Check.True(r.FiveHour == null, "no session, one model: FiveHour must be null");
+            Check.Equal(1, r.ModelWeekly.Count, "no session, one model: count");
+        }
+
+        public static void RenamedSessionIsReportChanged()
+        {
+            foreach (string group in new[] { null, "null", "'session'", "'Session'", "'five_hour'", "'Weekly'", "' weekly'", "''",
+                "5", "true", "{}", "['weekly']" })
             {
-                Reading r = Ok(Usage("[" + Weekly + other + "]"), "no session" + other);
-                Check.True(r.FiveHour == null, "FiveHour must be null" + other);
-                IsLimit(r.Weekly, "Weekly", 60, At(5, 8), "no session" + other);
+                string entry = "{'kind':'five_hour'" + Field("group", group) + ",'percent':30,'resets_at':'2030-01-01T15:00:00Z'}";
+                Is(CheckOutcome.ReportChanged, Usage("[" + Weekly + "," + entry + "]"), "no session, after: " + entry);
+                Is(CheckOutcome.ReportChanged, Usage("[" + entry + "," + Weekly + "]"), "no session, before: " + entry);
+                IsNormal(Ok(Usage("[" + entry + "," + Session + "," + Weekly + "]"), entry), "with session: " + entry);
             }
-            foreach (string kind in new[] { "five_hour", "Session" })
-                Is(CheckOutcome.ReportChanged, Usage("[" + Weekly + ",{'kind':'" + kind + "','group':'session'}]"), "renamed to " + kind);
         }
 
         public static void UnknownEntriesAreIgnored()
@@ -328,7 +346,7 @@ namespace Campfire.Tests
 
         public static void ModelsKeepOrderAndDuplicates()
         {
-            Reading r = Ok(Usage("[" + Model("'B'", "1", Future) + "," + Weekly + "," + Model("'A'", "120.5", null) + "," +
+            Reading r = Ok(Usage("[" + Model("'B'", "1", Future) + "," + Weekly + "," + Model("'A'", "120.5", "null") + "," +
                 Session + "," + Model("'B'", "3", "''").Replace("weekly_scoped", "another_kind") + "]"), "models");
             IsNormalMain(r, "models");
             Check.Equal(3, r.ModelWeekly.Count, "models count");
@@ -342,7 +360,7 @@ namespace Campfire.Tests
             var bad = new List<string>();
             foreach (string percent in BadPercents) bad.Add(Model("'Bad'", percent, Future));
             foreach (string date in BadDates) bad.Add(Model("'Bad'", "10", "'" + date + "'"));
-            foreach (string date in new[] { "1893510000", "true", "{}", "[]" }) bad.Add(Model("'Bad'", "10", date));
+            foreach (string date in new[] { null, "1893510000", "true", "{}", "[]" }) bad.Add(Model("'Bad'", "10", date));
             foreach (string entry in bad)
             {
                 Reading r = Ok(WithModels(entry + "," + Model("'Example'", "10", Future)), entry);
@@ -397,13 +415,13 @@ namespace Campfire.Tests
 
         public static void NoResetTimeKeepsTheLimit()
         {
-            foreach (string date in new[] { null, "null", "''", "' '", "' \\t '" })
+            foreach (string date in new[] { "null", "''", "' '", "' \\t '" })
                 HasResets(Ok(Dated(date), "resets_at " + date), null, "resets_at " + date);
         }
 
         public static void BadResetTimeIsReportChanged()
         {
-            var bad = new List<string> { "1893510000", "0", "true", "false", "{}", "[]" };
+            var bad = new List<string> { null, "1893510000", "0", "true", "false", "{}", "[]" };   // null: no key
             foreach (string date in BadDates) bad.Add("'" + date + "'");
             foreach (string date in bad)
             {
@@ -440,11 +458,11 @@ namespace Campfire.Tests
             }
         }
 
-        // In UTC these fall outside the years 1 to 9999. The contract only says: never throw.
-        public static void DatesAtTheEdgeOfTimeDoNotThrow()
+        // In UTC this falls after the year 9999. The contract only says: never throw.
+        public static void DateAfterTheEndOfTimeDoesNotThrow()
         {
-            foreach (string date in new[] { "'0001-01-01T00:00:00+14:00'", "'9999-12-31T23:59:59-14:00'" })
-                Read(Dated(date) + "\n" + Result(date), date);
+            const string date = "'9999-12-31T23:59:59-14:00'";
+            Read(Dated(date) + "\n" + Result(date), date);
         }
 
         // ---- Safety
@@ -588,6 +606,13 @@ namespace Campfire.Tests
         private static void IsNormal(Reading r, string what)
         {
             IsNormalMain(r, what);
+            Check.Equal(0, r.ModelWeekly.Count, Short(what) + ": ModelWeekly count");
+        }
+
+        private static void IsWeeklyOnly(Reading r, string what)
+        {
+            Check.True(r.FiveHour == null, Short(what) + ": FiveHour must be null");
+            IsLimit(r.Weekly, "Weekly", 60, At(5, 8), what);
             Check.Equal(0, r.ModelWeekly.Count, Short(what) + ": ModelWeekly count");
         }
 
