@@ -484,7 +484,10 @@ namespace Campfire.Tests
 
             c.R.FiveHour.UsedPercent = 0;
             ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 4, "55 White", "100 White []", "55 White [4d]",
-                Lines(OnTrack, "5-hour: 100% left", WeekLine, CheckLine), c.Build(), "0 used");
+                Lines(OnTrack, NoWindowLine, WeekLine, CheckLine), c.Build(), "0 used: no window is running");
+
+            c.R.FiveHour.UsedPercent = 0.5;
+            Check.Equal("5-hour: 99% left", HoverLine(c, 1), "0.5 used");
         }
 
         public static void WeekWithoutResetTimeKeepsItsPercentage()
@@ -495,6 +498,22 @@ namespace Campfire.Tests
             const string message = "Weekly has 5% left";
             ModelIs(ScreenState.Live, null, message, Stage.Low, 1, "5 Red", "70 White [3h]", "5 Red []",
                 Lines(message, FiveLine, "Weekly: 5% left", CheckLine), c.Build(), "95 used");
+
+            // Only the 5-hour limit starts with a message.
+            c.R.Weekly.UsedPercent = 0;
+            c.R.ModelWeekly.Add(Limit("Model A", 0, null));
+            ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 7, "70 White", "70 White [3h]", "100 White []",
+                Lines(OnTrack, FiveLine, "Weekly: 100% left", "Model A: 100% left", CheckLine), c.Build(), "0 used");
+        }
+
+        public static void UsedUpWithoutResetTimeIsStillBright()
+        {
+            Case c = new Case().FiveUsed(100).WeekUsed(100);
+            c.R.FiveHour.ResetsAtUtc = c.R.Weekly.ResetsAtUtc = null;
+            c.Five = c.Week = null;
+            const string message = "Both limits reached";
+            ModelIs(ScreenState.Live, null, message, Stage.Exhausted, 0, "0 Red", "0 Red [] bright", "0 Red [] bright",
+                Lines(message, "5-hour: 0% left", "Weekly: 0% left", CheckLine), c.Build(), "both used up");
         }
 
         public static void HourglassNeverShowsMoreThanTheWindow()
@@ -597,6 +616,23 @@ namespace Campfire.Tests
             Says("Weekly may run out Fri, about AM 1", c, "AM first");
             c.Culture.DateTimeFormat.ShortTimePattern = "h:mm";
             Says("Weekly may run out Fri, about 1:00", c, "no AM or PM");
+        }
+
+        public static void OneLetterPatternsAreCustomPatterns()
+        {
+            // .NET rejects "H" alone as a standard format, and reads "y" alone as month and year.
+            Case c = new Case().WeekUsed(72);
+            c.Culture.DateTimeFormat.ShortTimePattern = "H";
+            Check.Equal(Lines("Weekly may run out Fri, about 1", "5-hour: 70% left, resets 15", "Weekly: 28% left, resets Sat 13",
+                "Last good check 12"), c.Build().HoverText, "time H");
+            Says("5-hour may run out about 13", new Case { Culture = Culture("H") }.FiveUsed(60), "5-hour forecast");
+
+            c = new Case().NoWindow();
+            c.R.Weekly.ResetsAtUtc = null;
+            c.Week = null;
+            c.Now = Jan(9, 6, 30);
+            c.Culture.DateTimeFormat.ShortDatePattern = "y";
+            PlateIs("From 30 12:00 PM", c, "date y");
         }
 
         public static void DayNamesComeFromTheCulture()
