@@ -103,6 +103,58 @@ namespace Campfire.Tests
             });
         }
 
+        public static void SticksCrossInEveryStage()
+        {
+            OnSta(delegate
+            {
+                foreach (Stage stage in AllStages)
+                {
+                    Shot shot = Draw(ModelFor(stage), Close);
+                    // Each end belongs to one stick only.
+                    IsColour(shot, 49, 81.5, 0x6b4527, stage + ", rising stick, left end");
+                    IsColour(shot, 83, 72.5, 0x6b4527, stage + ", rising stick, right end");
+                    IsColour(shot, 49, 72.5, 0x6b4527, stage + ", falling stick, left end");
+                    IsColour(shot, 83, 81.5, 0x6b4527, stage + ", falling stick, right end");
+                }
+            });
+        }
+
+        public static void SmallThingsAreInPlace()
+        {
+            OnSta(delegate
+            {
+                Shot low = Draw(ModelFor(Stage.Low), Close);
+                Shot medium = Draw(ModelFor(Stage.Medium), Close);
+                Shot high = Draw(ModelFor(Stage.High), Close);
+                Shot asleep = Draw(ModelFor(Stage.Exhausted), Close);
+                IsColour(asleep, 62, 76, 0xe0572f, "first ember");
+                IsColour(asleep, 70, 78, 0xe0572f, "second ember");
+                // Inside the marshmallow at -42 degrees, outside it at 42.
+                IsColour(low, 83.55, 43.3, 0xe8b27a, "golden marshmallow, upper right end");
+                // Just inside the top and bottom of each hand.
+                AreBody(low, "Low", 98, 57, 98, 63, 152, 57, 152, 63);
+                AreBody(medium, "Medium", 98, 59, 98, 65, 152, 61, 152, 67);
+                AreBody(high, "High", 94, 55, 94, 59, 94, 65, 94, 69, 150, 63, 150, 69);
+            });
+        }
+
+        public static void EachSleepLetterHasAShadow()
+        {
+            OnSta(delegate
+            {
+                CampfireView view = new CampfireView();
+                view.Show(ModelFor(Stage.Exhausted));
+                Shot still = Render(view, Close);
+                foreach (PartRule rule in PartRules.Where(r => r.Name >= PartName.Zz1))
+                {
+                    // Just below the letter's dark outline, which ends 0.9 under its baseline.
+                    double x = 138 + rule.X + 2.3, y = 50 + rule.Y + 2.2;
+                    Px p = still.At(x, y);
+                    Check.True(p.A > 30 * rule.Opacity && p.R < 60, "shadow under " + rule.Name + ", got " + p);
+                }
+            });
+        }
+
         // ---- Logs
 
         public static void EachLogCountDrawsThatManyLogs()
@@ -151,6 +203,24 @@ namespace Campfire.Tests
                     model.Weekly.Left = 50;
                     double k = 0.42 + left[i] / 100.0 * 0.9;
                     Near(78 - 46 * k, FlameTop(Draw(model, Close)), 1.5, "flame top with " + left[i] + "% left");
+                }
+            });
+        }
+
+        public static void GlowWidthFollowsTheFiveHourLimit()
+        {
+            OnSta(delegate
+            {
+                foreach (Stage stage in new[] { Stage.Low, Stage.High })
+                {
+                    ScreenModel model = ModelFor(stage);
+                    model.Logs = 0;                        // they would lie on the left end
+                    Shot shot = Draw(model, Close);
+                    double end = 72 - (26 + model.FiveHour.Left * 0.42);
+                    Px p = shot.At(end + 2.3, 81);
+                    Check.True(p.A > 80 && p.A < 140 && p.R > 170 && p.R > p.B + 80,
+                        stage + ": the glow should reach almost to " + end + ", got " + p);
+                    IsClear(shot, end - 2.7, 81, stage + ", beside the glow");
                 }
             });
         }
@@ -250,6 +320,7 @@ namespace Campfire.Tests
                 {
                     Rect icon = new Rect(x - 12.5, 104, 9, 12), right = new Rect(x - 2, 104, 26, 12);
                     Check.True(LightPixels(a, icon) > 50, "hourglass at " + x);
+                    IsColour(a, x - 8, 112.6, 0xb4c2c7, "sand in the hourglass");
                     Check.Equal(LightPixels(a, icon), LightPixels(b, icon), "hourglass at " + x + " without a time");
                     Check.True(LightPixels(a, right) > 50, "time beside the hourglass at " + x);
                     Check.Equal(0, LightPixels(b, right), "light pixels beside the hourglass at " + x + " without a time");
@@ -1183,6 +1254,12 @@ namespace Campfire.Tests
             int alpha = rgb == Plate ? 226 : 255;
             Check.True(Math.Abs(p.A - alpha) <= 3 && p.IsNear(rgb, 3), string.Format(CultureInfo.InvariantCulture,
                 "{0} at {1}, {2}: expected #{3:x6}, got {4}", what, x, y, rgb, p));
+        }
+
+        // Pairs of x and y.
+        private static void AreBody(Shot shot, string what, params double[] points)
+        {
+            for (int i = 0; i < points.Length; i += 2) IsColour(shot, points[i], points[i + 1], Body, what + ", hand");
         }
 
         // A soft shadow may still reach there.
