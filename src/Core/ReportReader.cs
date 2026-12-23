@@ -75,7 +75,7 @@ namespace Campfire
         private static Reading ReadEntries(IList entries)
         {
             var reading = new Reading();
-            bool unknownSession = false;
+            bool maybeSession = false;
             foreach (object item in entries)
             {
                 var entry = item as Dictionary<string, object>;
@@ -97,7 +97,7 @@ namespace Campfire
                 else
                 {
                     string group = Field(entry, "group") as string;
-                    if (group == "session") unknownSession = true;
+                    if (group != "weekly") maybeSession = true;
 
                     // A limit for one model is only hover text, so a bad one is left out.
                     string model = group == "weekly" ? ModelName(entry) : null;
@@ -107,7 +107,7 @@ namespace Campfire
             }
 
             // A renamed session limit must not look like "no 5-hour window", which shows 100% left.
-            if (reading.FiveHour == null && unknownSession) return null;
+            if (reading.FiveHour == null && maybeSession) return null;
             return reading.Weekly == null ? null : reading;
         }
 
@@ -117,7 +117,8 @@ namespace Campfire
             double? used = Number(Field(entry, "percent"));
             if (!(used >= 0) || double.IsInfinity(used.Value)) return null;
 
-            object resets = Field(entry, "resets_at");
+            if (!entry.ContainsKey("resets_at")) return null;
+            object resets = entry["resets_at"];
             string resetsText = resets as string;
             bool noWindow = resets == null || (resetsText != null && resetsText.Trim().Length == 0);
             DateTime? resetsAt = Time(resetsText);
@@ -152,12 +153,14 @@ namespace Campfire
             return null;
         }
 
+        // Null for any other shape, and for dates before 2000, which can't be real.
         private static DateTime? Time(string text)
         {
             DateTimeOffset time;
             if (text == null || !TimeShape.IsMatch(text)) return null;
             if (!DateTimeOffset.TryParseExact(text, "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK",
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out time)) return null;
+            if (time.UtcDateTime.Year < 2000) return null;
             return time.UtcDateTime;
         }
 
