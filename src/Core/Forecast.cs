@@ -36,6 +36,8 @@ namespace Campfire
         /// <summary>
         /// Returns when the limit runs out at the average pace, not rounded.
         /// Null: too early to say, nothing being used, already used up, or it lasts until the reset.
+        /// nowUtc must be the moment the reading was taken (Reading.TakenAtUtc), not the clock,
+        /// or the forecast slides between checks. memory must already be updated with the same reading.
         /// </summary>
         public static DateTime? RunsOutUtc(ForecastMemory memory, Limit now, DateTime nowUtc, TimeSpan window)
         {
