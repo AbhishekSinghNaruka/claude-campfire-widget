@@ -34,6 +34,7 @@ Rules for all of them:
 
 - A feature owns its files. Nobody else changes them while it is being built.
 - Tests go in the feature's own file, `tests/F##…Tests.cs`. The test program finds them by itself.
+- Until F09 adds the program's start (`src/App.cs`), "`build.ps1` passes" means that all of `src` compiles and the only error is the missing `Campfire.Program` (CS1555).
 - "Done" always includes: `build.ps1` and `test.ps1` pass, the privacy rules hold, the orchestrator has read the changes, and the result matches the spec and the design. The table lists what comes on top.
 
 ### Step 2: rules without a screen
@@ -184,12 +185,12 @@ public sealed class Reading
     public DateTime TakenAtUtc;
     public Limit FiveHour;                // null: no 5-hour window in the report
     public Limit Weekly;
-    public List<Limit> ModelWeekly;       // hover text only
+    public List<Limit> ModelWeekly = new List<Limit>();   // hover text only
     public DateTime? SignInEndsUtc;
 }
 public sealed class CheckResult
 {
-    public CheckOutcome Outcome;
+    public CheckOutcome Outcome = CheckOutcome.Failed;
     public Reading Reading;               // null unless Outcome is Ok
 }
 public sealed class ForecastMemory        // where the average pace starts
@@ -203,30 +204,36 @@ public sealed class LimitView
 {
     public int Left;
     public Tone Tone;
-    public string ResetText;              // "4h", "6d" or ""
+    public string ResetText = "";         // "4h", "6d" or ""
     public bool ResetBright;
 }
 public sealed class ScreenModel           // everything the campfire, window and ring draw
 {
-    public ScreenState State;
+    public ScreenState State = ScreenState.Error;
     public Stage Stage;
     public int Logs;                      // 0 to 7
     public LimitView FiveHour;
     public LimitView Weekly;
     public string PlateText;              // replaces the numbers when not null
-    public string Message;                // the bottom line
-    public string HoverText;
+    public string Message = "";           // the bottom line
+    public string HoverText = "";
     public int RingLeft;
     public Tone RingTone;
 }
 public sealed class Settings
 {
-    public Dictionary<string, Point> Places;   // one for each set of screens
-    public bool Animation;
+    public Dictionary<string, Point> Places = new Dictionary<string, Point>();   // one for each set of screens
+    public bool Animation = true;
     public bool AlwaysOnTop;
     public bool? CheckStartsWindow;            // test 3b: null until settled
 }
 ```
+
+Rules for these types:
+
+- They hold data only: public fields, no logic. The defaults above are part of the agreement, so a forgotten value shows as an error and never as a live number.
+- `Point` and `Size` are the WPF ones, from `System.Windows`.
+- F01 doesn't write `TimingState` or `ScreenArea`. F12 defines the first in `CheckTiming.cs`, and F15 the second in `PositionMemory.cs`.
 
 | Function | Written in |
 |---|---|
