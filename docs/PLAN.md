@@ -251,11 +251,11 @@ Rules for these types:
 | `Point PositionMemory.Place(Settings settings, IList<ScreenArea> screens, Size widget)` | F15 |
 | `bool MotionPauses.ShouldMove` and event `Changed` | F16 |
 
-How F02 to F04 behave where the spec leaves room (their classes are `public static`):
+How F02 to F05 behave where the spec leaves room (their classes are `public static`):
 
 - **F02, which result:** both limits read: `Ok`. `rate_limits` or `limits` null, or `limits` empty: `NoLimits`, or `SignInEnded` if the report also gives a sign-in end date that has passed. No output at all, or the report says `is_error`: `Failed`. Anything else that can't be read, including a list without `weekly_all`: `ReportChanged`. F11 adds the real signal for an ended sign-in once it has seen one.
 - **F02, no 5-hour window:** no `session` entry leaves `FiveHour` null, but only when every other entry is `weekly_all` or has `group: "weekly"`. Any other entry could be the 5-hour limit under a new name, and must not look like 100% left, so that is `ReportChanged`. When `session` is there, unknown entries are ignored. An empty or null `resets_at` keeps the limit with `ResetsAtUtc` null. A missing or non-numeric `percent` is `ReportChanged`, never 0.
-- **F02, what counts as changed:** a percentage that is missing, negative, not a number or infinite; a `resets_at` that is missing, unreadable or before the year 2000; the same main limit listed twice; an entry without a `kind`.
+- **F02, what counts as changed:** a percentage that is missing, negative, not a number or infinite; a `resets_at` that is missing, unreadable, or outside the years 2000 to 2099; the same main limit listed twice; an entry without a `kind`.
 - **F02, limits for one model:** shown only on hover, so one that can't be read is left out and the rest still counts. The one exception is a number too large for Windows to hold: the whole line is then skipped.
 - **F02, lines and dates:** the last usage line and the last result line win. The sign-in end date may be a time with an offset, or Unix seconds or milliseconds. Anything else is null.
 - **F03, numbers:** results stay between 0 and 100. Calculation noise up to 0.000000001 is ignored before rounding down. A value that is not a number throws `ArgumentException`.
@@ -264,6 +264,11 @@ How F02 to F04 behave where the spec leaves room (their classes are `public stat
 - **F04, rounding:** `Round` works on local time, because India is half an hour off UTC and rounding UTC to the hour would show 1:30. The caller converts first.
 - **F04, same window:** reset times within 5 minutes of each other are the same window. An early fall of 5 points counts as a free reset even if the reset time moved too. The fall is measured from the latest value. `Update` returns null when no window is running.
 - **F04, limits of the forecast:** it speaks from exactly 1 hour or 24 hours. Running out exactly at the reset counts as lasting. `Round` goes to the nearest step, and a tie goes up.
+- **F05, screens without numbers:** Claude Code missing or too old, a changed report, an ended sign-in, and a first check that hasn't worked yet. The mascot sleeps, the logs and ring are empty, and old numbers stay hidden.
+- **F05, numbers:** a missing 5-hour limit, or one with 0 used and no reset time, means no window is running: 100% left and "Starts with your next message". Any other limit without a reset time shows its own percentage. The hourglass never shows more than 5h or 7d.
+- **F05, faded:** when the last good check is over 20 minutes old, or a reset time has passed. The plate then shows "From 4:51 PM" or "Reset due, checking" in place of the percentages, which stay in the hover text. F14 must check `State`, because `RingLeft` keeps its last value.
+- **F05, forecast:** counted from `Reading.TakenAtUtc`. The time shown is always after now and before the reset. If rounding makes that impossible, the message gives the percentage left instead.
+- **F05, order when both limits apply:** the one with less left is named, and a tie goes to the 5-hour limit.
 
 A worker who needs a change here asks the orchestrator, who changes this section first.
 
@@ -333,7 +338,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | Step | Status |
 |---|---|
 | 1. Project setup | Accepted, in `main` |
-| 2. Rules without a screen: F01 to F05 | F01 to F04 accepted. F05 building |
+| 2. Rules without a screen: F01 to F05 | F01 to F04 accepted. F05 in review |
 | 3. Campfire with sample numbers: F06 to F09 | Waiting |
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |

@@ -203,7 +203,7 @@ namespace Campfire
         {
             var lines = new List<string>();
             lines.Add(message);
-            lines.Add(reading.FiveHour == null
+            lines.Add(NoWindow(reading.FiveHour)
                 ? FiveHourName + ": 100% left. Starts with your next message"
                 : LimitLine(FiveHourName, reading.FiveHour, nowUtc, zone, culture));
             lines.Add(LimitLine(WeekName, reading.Weekly, nowUtc, zone, culture));
@@ -217,6 +217,12 @@ namespace Campfire
             }
             lines.Add("Last good check " + taken);
             return string.Join("\n", lines);
+        }
+
+        // No 5-hour window is running: none reported, or nothing used and no reset time.
+        private static bool NoWindow(Limit limit)
+        {
+            return limit == null || (limit.ResetsAtUtc == null && limit.UsedPercent == 0);
         }
 
         private static string LimitLine(string name, Limit limit, DateTime nowUtc, TimeZoneInfo zone,
