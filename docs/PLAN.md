@@ -238,8 +238,8 @@ Rules for these types:
 | Function | Written in |
 |---|---|
 | `CheckResult ReportReader.Read(string output, DateTime nowUtc)` | F02 |
-| `int LookRules.Left(double used)`, `Stage StageFor(int fiveHourLeft, int weekLeft)`, `int Logs(int weekLeft)`, `Tone ToneFor(int left)`, `string HoursText(...)`, `string DaysText(...)` | F03 |
-| `ForecastMemory Forecast.Update(ForecastMemory old, Limit now, DateTime nowUtc, TimeSpan window)`, `DateTime? Forecast.RunsOutUtc(...)` | F04 |
+| `int LookRules.Left(double usedPercent)`, `Stage StageFor(int fiveHourLeft, int weekLeft)`, `int Logs(int weekLeft)`, `Tone ToneFor(int left)`, `int RingLeft(int fiveHourLeft, int weekLeft)`, `string HoursText(DateTime? resetsAtUtc, DateTime nowUtc)`, `string DaysText(DateTime? resetsAtUtc, DateTime nowUtc)` | F03 |
+| `ForecastMemory Forecast.Update(ForecastMemory old, Limit now, DateTime nowUtc, TimeSpan window)`, `DateTime? RunsOutUtc(ForecastMemory memory, Limit now, DateTime nowUtc, TimeSpan window)`, `DateTime Round(DateTime localTime, TimeSpan step)` | F04 |
 | `ScreenModel ScreenRules.Build(CheckResult last, Reading lastGood, ForecastMemory five, ForecastMemory week, DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)` | F05 |
 | `CampfireView.Show(ScreenModel model)` | F06 |
 | `CampfireMotion.Start(CampfireView view)`, `Stop()` | F07 |
@@ -250,6 +250,14 @@ Rules for these types:
 | `TrayRing.Show(ScreenModel model)` | F14 |
 | `Point PositionMemory.Place(Settings settings, IList<ScreenArea> screens, Size widget)` | F15 |
 | `bool MotionPauses.ShouldMove` and event `Changed` | F16 |
+
+How F02 to F04 behave where the spec leaves room (their classes are `public static`):
+
+- **F02, which result:** both limits read: `Ok`. `rate_limits` or `limits` null, or `limits` empty: `NoLimits`, or `SignInEnded` if the report also gives a sign-in end date that has passed. No output at all, or the report says `is_error`: `Failed`. Anything else that can't be read, including a list without `weekly_all`: `ReportChanged`. F11 adds the real signal for an ended sign-in once it has seen one.
+- **F02, no 5-hour window:** no `session` entry leaves `FiveHour` null. An empty `resets_at` keeps the limit with `ResetsAtUtc` null. A missing or non-numeric `percent` is `ReportChanged`, never 0.
+- **F03, hourglass text:** "" when there is no reset time or it has already passed.
+- **F04, pace:** the average starts at the reset time minus the window, with 0 used. After an early fall of 5 points or more it starts at that moment, with what was used then. `RunsOutUtc` returns null while it must stay silent (1 hour for the 5-hour limit, 24 hours for the week, counted from that start), when nothing is being used, when the limit is already used up, and when it would last until the reset. `Update` returns new data and doesn't change `old`, which is null on the first check.
+- **F04, rounding:** `Round` works on local time, because India is half an hour off UTC and rounding UTC to the hour would show 1:30. The caller converts first.
 
 A worker who needs a change here asks the orchestrator, who changes this section first.
 
