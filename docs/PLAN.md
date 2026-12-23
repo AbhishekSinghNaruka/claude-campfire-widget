@@ -346,7 +346,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 |---|---|
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | F01 to F05 accepted, whole step tested. Waiting for the owner's yes to go into `main` |
-| 3. Campfire with sample numbers: F06 to F09 | F06 and F08 building. F07 and F09 waiting |
+| 3. Campfire with sample numbers: F06 to F09 | F06 building. F08 in review. F07 and F09 waiting |
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
