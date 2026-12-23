@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","tools":[]}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Made-up text. Current session: 71% used. Current week: 82% used."}]},"usage_report":{"usage":{"five_hour":{"used":30},"seven_day":{"used":60}}}}
+{"type":"result","subtype":"success","is_error":false,"result":"Made-up text. Current session: 71% used. Current week: 82% used.","credential_expires_at":"2030-01-20T00:00:00+00:00"}
