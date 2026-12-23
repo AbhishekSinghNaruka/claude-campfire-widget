@@ -10,7 +10,7 @@ Each has a recommended answer. "Yes to all" is enough.
 
 | # | Question | Recommended | Needed before |
 |---|---|---|---|
-| Q1 | **Start with Windows** has to save one small entry outside the widget's folder. Privacy rule 6 says it writes to one folder only, and the removal list in rule 7 doesn't mention an entry. | Allow one exception: a shortcut in your Startup folder. The menu item adds and removes it, and the removal steps list it. | F18 |
+| Q1 | **Start with Windows** has to save one small entry outside the widget's folder. Privacy rule 6 says it writes to one folder only, and the removal list in rule 7 doesn't mention an entry. | Allow one exception: a shortcut in your Startup folder. The menu item adds and removes it, and the removal steps list it. | Agreed 23 Dec 2026. Ask again before building F18 |
 | Q2 | The design file doesn't draw the **Sign in button**, the **faded state**, "Reset due, checking" or the two error messages. | Put them in the same dark number plate with the same font, without changing the campfire. You judge them after step 3. | Agreed 23 Dec 2026 |
 | Q3 | The spec's message says "**No internet**", but a check can also fail for other reasons, and an empty report doesn't say which. | Say "No internet" only when the report comes back with no limits, as the spec does. For a check that timed out or crashed, say "Can't update. These numbers are from 4:51 PM". | Agreed 23 Dec 2026 |
 

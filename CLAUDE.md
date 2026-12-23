@@ -14,7 +14,7 @@
 3. Never open, copy, store or log the Claude sign-in.
 4. Never read the owner's chats, projects or files.
 5. No outside packages, analytics or self-updating. Use only what Windows includes.
-6. The widget writes to one folder only. Its log holds times and error types, never usage numbers or account details.
+6. The widget writes to one folder only. The one exception the owner allowed is the Startup shortcut for "Start with Windows". Its log holds times and error types, never usage numbers or account details.
 7. Everything must be removable with the short list of steps in the README.
 
 If a feature needs one of these broken, stop and ask the owner.
