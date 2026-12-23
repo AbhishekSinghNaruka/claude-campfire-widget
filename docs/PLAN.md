@@ -1,6 +1,6 @@
 # Claude Campfire: plan
 
-**Status: approved by the owner on 23 December 2026.** Step 2 starts once the owner has chosen the agent workflow. No widget code is written yet.
+**Status: approved by the owner on 23 December 2026.** Step 2 starts once the owner has seen the workflow in section 10. No widget code is written yet.
 
 [SPEC.md](SPEC.md) decides what the widget does and [campfire.html](campfire.html) decides how it looks. This file splits the work into features, and records their status: waiting, building, in review, accepted. "§" means a section of the spec.
 
@@ -151,17 +151,17 @@ Rules for all of them:
 
 ## 4. Order
 
-One worker at a time, except where "together" is written. Those pairs share no files, and only one of the two opens a window.
+Features listed "together" share no files and don't need each other. Section 10 says who works on each one. Only one agent at a time may open the widget on the screen.
 
 | Step | Branch | Order | Suggested model |
 |---|---|---|---|
-| 2 | `step-2-rules` | F01, then F02 + F03 together, then F04, then F05 | Smaller for F01 and F03 |
+| 2 | `step-2-rules` | F01, then F02 + F03 + F04 together, then F05 | Smaller for F01 and F03 |
 | 3 | `step-3-campfire` | F06 + F08 together, then F07, then F09. **Stop** | Stronger for F06 to F08 |
-| 4 | `step-4-real-numbers` | F10 + F11 together, then F12, then F13 | Smaller for F10 and F12 |
-| 5 | `step-5-windows` | F14 + F15 together, then F16, then F17. **Stop.** F18, F19 | Smaller for F14, F15 and F18 |
+| 4 | `step-4-real-numbers` | F10 + F11 + F12 together, then F13 | Smaller for F10 and F12 |
+| 5 | `step-5-windows` | F14 + F15 + F16 together, then F17. **Stop.** F18, F19 | Smaller for F14, F15 and F18 |
 | 6 | `step-6-full-day` | F20, the full day, F21 | Smaller for both |
 
-Each feature uses its own branch, such as `f02-report-reader`, in a worktree under `.worktrees/`. Usage is checked before every worker starts, and work stops at 80% of either limit.
+Each developer uses its own branch, such as `f02-code` and `f02-tests`, in a worktree under `.worktrees/`. Usage limits are in section 10.
 
 ## 5. Shared parts
 
@@ -305,7 +305,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | Staying visible after Win + D while other windows can cover it has no official Windows setting | F08 proves this first, before the rest of the window |
 | See-through windows are drawn by the processor, which may break the 2% target | F07 measures early and lowers the frame rate or simplifies the motion |
 | A program of this kind can use close to 60 MB | Measured in F09 already, not left until step 6 |
-| Building uses the same Claude limits the widget shows | Usage check before every worker, stop at 80% |
+| Building uses the same Claude limits the widget shows | Usage check before every group of agents, one team from 80%, stop at 90% |
 
 ## 9. Status
 
@@ -318,37 +318,36 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
 
-## 10. Agent workflow (proposed, waiting for the owner's choice)
+## 10. Agent workflow
 
-### Suggested: small teams, inside the current rules
+The owner's limits, set on 23 December 2026: up to 10 agents at once across all roles, and work stops at 90% of either usage limit. These replace the earlier limits of two agents and 80%.
+
+### Who does what
 
 | Role | How many | What it does | What it can't do |
 |---|---|---|---|
-| Orchestrator (the local thread) | 1 | Writes briefs, reads every change, runs the tests, has the final say, merges | Write feature code |
-| Developer | 1 for each feature | Builds the feature and its tests in its own worktree | Merge, start agents, touch other files |
-| Reviewer | 1 for each feature, 2 for F08, F10, F11, F13, F18 and F19 | Starts fresh, without the developer's explanation. Tries to prove the work wrong against the spec, the design and the privacy rules | Change code |
+| Main orchestrator (the local thread) | 1 | Starts every agent, checks usage, reads every change, runs the tests, has the final say, merges | Write feature code |
+| Feature lead | 1 for each feature | Turns the plan into two exact briefs, then judges the reviewers' findings and gives a verdict | Write code, start agents, merge |
+| Code developer | 1 for each feature | Writes the feature's files in `src/` | Touch the tests or any other file, start agents, merge |
+| Test developer | 1 for each feature | Writes the feature's tests and made-up samples from the spec and section 5, without seeing the code | Touch `src/`, start agents, merge |
+| Reviewer | 2 for each feature, 3 for F08, F10, F11, F13, F18 and F19 | One checks correctness, spec and design. One checks privacy. The third checks Windows behaviour. Each starts fresh and tries to prove the work wrong | Change files |
 
-For each feature:
+Splitting code from tests lets two developers work on one feature without sharing a file. It also means the tests check the spec, not the code.
 
-1. **Brief.** The orchestrator checks usage, then writes the brief: goal, spec sections, files, shared parts, tests, what done means, privacy rules.
-2. **Build.** The developer writes code and tests in its worktree, and commits.
-3. **Review.** A reviewer reads the changes, runs the tests, and lists problems with the file, the line and how to make each one happen. In the six features with two reviewers, one checks correctness and the other checks privacy and Windows behaviour.
-4. **Fix.** The orchestrator drops false alarms and sends the rest to the same developer. After two failed rounds it stops and asks the owner.
-5. **Final say.** The orchestrator reads the changes and runs the tests itself. A reviewer's "looks good" is not proof.
-6. **Combine.** It merges into the step's branch and tests whole flows. The owner accepts each step before it goes into `main`.
+**Leads don't start agents.** The rule that workers don't start their own agents still stands. The lead writes the briefs and the main orchestrator starts the agents, so one place counts them, checks usage and can stop everything.
 
-At most two agents run at once, reviewers included. Usage is checked before every agent, and work stops at 80% of either limit.
+### One feature, from start to finish
 
-### Fuller swarm: needs rule changes
+1. **Brief.** Usage check, then the lead writes a brief for each developer: goal, spec sections, files, shared parts, tests, what done means, privacy rules.
+2. **Build.** The two developers work side by side, each in its own branch and worktree. The orchestrator joins both and runs the tests.
+3. **Review.** The reviewers read the changes and run the tests. Each problem needs the file, the line and a way to make it happen.
+4. **Fix.** The lead drops false alarms and sends the rest back to the same developers. After two failed rounds, stop and ask the owner.
+5. **Final say.** The orchestrator reads the changes, runs the tests, compares with the spec, design and privacy rules, then accepts or refuses. Nobody else's "looks good" is proof.
+6. **Owner's yes.** After the whole step, the orchestrator tests the complete flows and shows the result. The step goes into `main` only after the owner says yes.
 
-Each feature gets a lead, two developers and two reviewers, and two features run together. That is up to 10 agents at once. It would need three rules changed: at most two at once, agents may not start agents, and one worker for each feature. It has not been checked whether agents here can start their own agents.
+### Limits
 
-### Compared
-
-| | Small teams | Fuller swarm |
-|---|---|---|
-| Agent runs for 21 features, before any fixes | 48 (21 developers, 27 reviewers) | 105 (21 leads, 42 developers, 42 reviewers) |
-| Most at once | 2 | 10 |
-| Rules to change | None | 3 |
-
-Most features are one or two files, so a second developer would mostly wait or collide with the first. The second pair of eyes is what finds mistakes. Real usage for each agent is unknown until F01 is done, so the orchestrator records it before and after F01 and reports it.
+- Section 4 lists the features that run together: at most three teams, and at most 8 agents working at once.
+- Usage is checked before every group of agents. From 80%, only one team runs at a time, so that running agents don't carry usage past 90%. At 90%, nothing new starts, the current review is finished, and the state is saved here.
+- Only one agent at a time may open the widget on the screen.
+- The whole plan is 111 agent runs before any fixes: 21 leads, 42 developers and 48 reviewers. Nobody knows yet what one team costs, so usage is recorded before and after F01 and reported to the owner.
