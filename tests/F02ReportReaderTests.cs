@@ -40,9 +40,11 @@ namespace Campfire.Tests
             { "2030-01-01T20:30:00.1234567+05:30", At(1, 15).AddTicks(1234567) },
             { "2000-01-01T00:00:00Z", new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc) },       // the earliest one accepted
             { "2028-02-29T23:59:59Z", new DateTime(2028, 2, 29, 23, 59, 59, DateTimeKind.Utc) },   // past, leap day
+            { "2099-12-31T23:59:59Z", new DateTime(2099, 12, 31, 23, 59, 59, DateTimeKind.Utc) },  // the last second accepted
+            { "2100-01-01T05:29:59+05:30", new DateTime(2099, 12, 31, 23, 59, 59, DateTimeKind.Utc) },   // still 2099 in UTC
         };
 
-        // Text in any other shape, or before the year 2000 in UTC, as it stands between the quotes in the JSON.
+        // Text in any other shape, or outside the years 2000 to 2099 in UTC, as it stands between the quotes in the JSON.
         private static readonly string[] BadDates =
         {
             "soon", "2030-01-01", "1893510000", "15:00:00Z",
@@ -54,6 +56,7 @@ namespace Campfire.Tests
             "2030-13-01T15:00:00Z", "2030-02-30T15:00:00Z", "2030-01-01T25:00:00Z", "2030-01-01T15:60:00Z",
             " 2030-01-01T15:00:00Z", "2030-01-01T15:00:00Z ", "2030-01-01T15:00:00Z\\n", "2030-01-01T15:00:00Zx",
             "1999-12-31T23:59:59Z", "2000-01-01T00:00:00+05:30", "0001-01-01T00:00:00Z", "0001-01-01T00:00:00+14:00",
+            "2100-01-01T00:00:00Z", "2099-12-31T23:59:59-05:00", "9999-12-31T23:59:59Z",
             "01/01/2030 15:00:00", "\\/Date(1893510000000)\\/"   // Windows' own JSON reader turns this one into a date
         };
 
