@@ -243,7 +243,7 @@ Rules for these types:
 | `ScreenModel ScreenRules.Build(CheckResult last, Reading lastGood, ForecastMemory five, ForecastMemory week, DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)` | F05 |
 | `CampfireView.Show(ScreenModel model)` | F06 |
 | `CampfireMotion.Start(CampfireView view)`, `Stop()` | F07 |
-| `WidgetWindow.Show(ScreenModel model)`; events `Clicked`, `Moved`, `MenuRequested`, `SignInRequested` | F08 |
+| `WidgetWindow(FrameworkElement picture, Rect signInArea)`, `Show(ScreenModel model)`; events `Clicked`, `Moved`, `MenuRequested`, `SignInRequested` | F08 |
 | `Store.LoadSettings()`, `SaveSettings(...)`, `LoadLast()`, `SaveLast(...)`, `LogError(DateTime, CheckOutcome)` | F10 |
 | `CheckResult ClaudeRunner.Check()`, `void ClaudeRunner.StartSignIn()` | F11 |
 | `DateTime? CheckTiming.Next(TimingState state, DateTime nowUtc)`; null means don't check | F12 |
@@ -269,6 +269,13 @@ How F02 to F05 behave where the spec leaves room (their classes are `public stat
 - **F05, faded:** when the last good check is over 20 minutes old, or a reset time has passed. The plate then shows "From 4:51 PM" or "Reset due, checking" in place of the percentages, which stay in the hover text. F14 must check `State`, because `RingLeft` keeps its last value.
 - **F05, forecast:** counted from `Reading.TakenAtUtc`. The time shown is always after now and before the reset. If rounding makes that impossible, the message gives the percentage left instead.
 - **F05, order when both limits apply:** the one with less left is named, and a tie goes to the 5-hour limit.
+
+How F06 to F08 share the screen:
+
+- **F06 draws everything you see**, always as one picture of 160 × 120 units: scene, plate, numbers, hourglasses, `PlateText`, the Sign in button's look, and the faded look. `CampfireView` is a `FrameworkElement`, and its read-only `SignInArea` says where the button is. It also offers the parts that move, so F07 can move them without redrawing.
+- **F08 doesn't know `CampfireView`.** It holds any picture of that size, so both can be built at the same time. It has 4 clear units around the picture for the soft shadow. The widget's position always means the corner of the 160 × 120 picture.
+- **F08's `Show`** uses only `State` (is the Sign in area a button?) and `HoverText`. The app gives the same model to the picture and to the window.
+- **Checks that disturb the owner** (Win + D, moving other windows, changing the scaling or unplugging a screen) are never done by agents. The orchestrator collects them and asks the owner.
 
 A worker who needs a change here asks the orchestrator, who changes this section first.
 
