@@ -153,14 +153,14 @@ namespace Campfire
             return null;
         }
 
-        // Null for any other shape, and for dates before 2000, which can't be real.
+        // Null for any other shape, and for dates before 2000 or from 2100, which can't be real.
         private static DateTime? Time(string text)
         {
             DateTimeOffset time;
             if (text == null || !TimeShape.IsMatch(text)) return null;
             if (!DateTimeOffset.TryParseExact(text, "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK",
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out time)) return null;
-            if (time.UtcDateTime.Year < 2000) return null;
+            if (time.UtcDateTime.Year < 2000 || time.UtcDateTime.Year >= 2100) return null;
             return time.UtcDateTime;
         }
 
