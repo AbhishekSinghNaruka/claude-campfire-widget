@@ -19,8 +19,10 @@ namespace Campfire.Tests
             Left(16, 84);
             Left(29.9999, 70);
             Left(30, 70);
+            Left(30.0001, 69);               // a real amount just above 30
             Left(30.1, 69);
-            Left(33.000000000000004, 67);      // noise above 33
+            Left(33.000000000000004, 67);
+            Left(57.00000000000001, 43);       // noise above 57: a plain floor gives 42
             Left(98.9, 1);
             Left(99, 1);
             Left(99.1, 1);
