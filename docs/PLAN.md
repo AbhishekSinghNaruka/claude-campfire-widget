@@ -255,9 +255,15 @@ How F02 to F04 behave where the spec leaves room (their classes are `public stat
 
 - **F02, which result:** both limits read: `Ok`. `rate_limits` or `limits` null, or `limits` empty: `NoLimits`, or `SignInEnded` if the report also gives a sign-in end date that has passed. No output at all, or the report says `is_error`: `Failed`. Anything else that can't be read, including a list without `weekly_all`: `ReportChanged`. F11 adds the real signal for an ended sign-in once it has seen one.
 - **F02, no 5-hour window:** no `session` entry leaves `FiveHour` null. An empty `resets_at` keeps the limit with `ResetsAtUtc` null. A missing or non-numeric `percent` is `ReportChanged`, never 0.
+- **F02, what counts as changed:** a percentage that is missing, negative, not a number or infinite, a reset time that can't be read, the same main limit listed twice, or an entry without a `kind`. Also a list with no `session` where another entry has `group: "session"`, because a renamed 5-hour limit must not look like 100% left.
+- **F02, limits for one model:** shown only on hover, so one that can't be read is left out and the rest still counts. The one exception is a number too large for Windows to hold: the whole line is then skipped.
+- **F02, lines and dates:** the last usage line and the last result line win. The sign-in end date may be a time with an offset, or Unix seconds or milliseconds. Anything else is null.
+- **F03, numbers:** results stay between 0 and 100. Calculation noise up to 0.000000001 is ignored before rounding down. A value that is not a number throws `ArgumentException`.
 - **F03, hourglass text:** "" when there is no reset time or it has already passed.
 - **F04, pace:** the average starts at the reset time minus the window, with 0 used. After an early fall of 5 points or more it starts at that moment, with what was used then. `RunsOutUtc` returns null while it must stay silent (1 hour for the 5-hour limit, 24 hours for the week, counted from that start), when nothing is being used, when the limit is already used up, and when it would last until the reset. `Update` returns new data and doesn't change `old`, which is null on the first check.
 - **F04, rounding:** `Round` works on local time, because India is half an hour off UTC and rounding UTC to the hour would show 1:30. The caller converts first.
+- **F04, same window:** reset times within 5 minutes of each other are the same window. An early fall of 5 points counts as a free reset even if the reset time moved too. The fall is measured from the latest value. `Update` returns null when no window is running.
+- **F04, limits of the forecast:** it speaks from exactly 1 hour or 24 hours. Running out exactly at the reset counts as lasting. `Round` goes to the nearest step, and a tie goes up.
 
 A worker who needs a change here asks the orchestrator, who changes this section first.
 
@@ -327,7 +333,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | Step | Status |
 |---|---|
 | 1. Project setup | Accepted, in `main` |
-| 2. Rules without a screen: F01 to F05 | F01 accepted. F02, F03 and F04 building. F05 waiting |
+| 2. Rules without a screen: F01 to F05 | F01 and F03 accepted. F04 in review. F02 building. F05 waiting |
 | 3. Campfire with sample numbers: F06 to F09 | Waiting |
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
