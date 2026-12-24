@@ -2,15 +2,13 @@
 // Sample mode never starts Claude Code, reads no files and writes nothing.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
-using Drawing = System.Drawing;
-using Forms = System.Windows.Forms;
 
 namespace Campfire
 {
@@ -167,14 +165,22 @@ namespace Campfire
     // The same campfire with the owner's real numbers.
     internal sealed class LiveApp : IDisposable
     {
+        private static readonly Size PictureSize = new Size(160, 120);   // units
+
         private readonly ClaudeRunner runner;          // null in the tests, which pass their own parts
         private readonly Action signIn;
+        private readonly Store store;
+        private readonly StartWithWindows startup;
+        private readonly Func<IList<ScreenArea>> screens;
+        private readonly Settings settings;            // the choices in use, also when saving them failed
         private readonly CampfireView view;
         private readonly WidgetWindow window;
         private readonly CampfireMotion motion;
-        private readonly LiveMenu menu;
+        private readonly WidgetMenu menu;
         private readonly LiveNumbers numbers;
         private readonly LaptopState laptop;
+        private readonly TrayRing ring;                // null in tests without one
+        private readonly MotionPauses pauses;
         private bool ended, disposed;
 
         public event Action Ended;
@@ -182,44 +188,76 @@ namespace Campfire
         public LiveApp() : this(new ClaudeRunner()) { }
 
         private LiveApp(ClaudeRunner runner)
-            : this(runner.Check, runner.StartSignIn, new Store(Store.DefaultFolder), delegate { return DateTime.UtcNow; })
+            : this(runner.Check, runner.StartSignIn, new Store(Store.DefaultFolder), delegate { return DateTime.UtcNow; },
+                new StartWithWindows(), PositionMemory.CurrentScreens, true)
         {
             this.runner = runner;
             runner.SignInFinished += numbers.SignInFinished;
         }
 
+        // For tests: no Startup shortcut and no ring in the taskbar.
         internal LiveApp(Func<CheckResult> check, Action signIn, Store store, Func<DateTime> clockUtc)
+            : this(check, signIn, store, clockUtc, new StartWithWindows("", ""), PositionMemory.CurrentScreens, false)
+        {
+        }
+
+        internal LiveApp(Func<CheckResult> check, Action signIn, Store store, Func<DateTime> clockUtc,
+            StartWithWindows startup, Func<IList<ScreenArea>> screens, bool ring)
         {
             this.signIn = signIn;
-            Settings settings = store.LoadSettings();
+            this.store = store;
+            this.startup = startup;
+            this.screens = screens;
+            settings = store.LoadSettings();
             view = new CampfireView();
             window = new WidgetWindow(view, view.SignInArea);
             motion = new CampfireMotion();
-            menu = new LiveMenu();
+            menu = new WidgetMenu(State);
             numbers = new LiveNumbers(check, store, clockUtc);
             laptop = new LaptopState(numbers);
 
             window.Clicked += numbers.CheckNow;
             window.SignInRequested += SignIn;
             window.MenuRequested += menu.Open;
+            window.Moved += RememberPlace;
+            // Half a second after Windows' own message, and never during a drag. Windows Forms knows the new screens by then.
+            window.ScreensChanged += PlaceWindow;
             window.Closed += End;
             menu.CheckRequested += numbers.CheckNow;
+            menu.AnimationChanged += SetAnimation;
+            menu.AlwaysOnTopChanged += SetAlwaysOnTop;
+            menu.StartWithWindowsChanged += SetStartWithWindows;
+            menu.ResetPositionRequested += ResetPosition;
             menu.SignInRequested += SignIn;
             menu.QuitRequested += End;
             numbers.Changed += ShowNumbers;
             numbers.CheckEnded += GC.Collect;          // the old picture's parts, so that memory stays under the limit
 
-            if (settings.AlwaysOnTop) window.AlwaysOnTop = true;
+            PlaceWindow();
+            window.AlwaysOnTop = settings.AlwaysOnTop;
             numbers.Start();                           // shows the first picture
-            if (settings.Animation) motion.Start(view);
+            if (ring)
+            {
+                this.ring = new TrayRing();
+                this.ring.MenuRequested += menu.Open;
+                this.ring.Show(CurrentModel());
+            }
+
+            pauses = new MotionPauses(window.Handle, PictureOnScreen);
+            pauses.AnimationOn = settings.Animation;
+            pauses.Changed += StartOrStopMotion;
+            if (pauses.ShouldMove) StartOrStopMotion();
+            startup.Repair();
         }
 
         public WidgetWindow Window { get { return window; } }
         public CampfireView View { get { return view; } }
         public CampfireMotion Motion { get { return motion; } }
-        public LiveMenu Menu { get { return menu; } }
+        public WidgetMenu Menu { get { return menu; } }
         public LiveNumbers Numbers { get { return numbers; } }
         public LaptopState Laptop { get { return laptop; } }
+        public TrayRing Ring { get { return ring; } }
+        public MotionPauses Pauses { get { return pauses; } }
 
         public void Dispose()
         {
@@ -227,20 +265,85 @@ namespace Campfire
             disposed = true;
             laptop.Dispose();
             numbers.Dispose();
+            pauses.Dispose();
             motion.Stop();
             menu.Dispose();
+            if (ring != null) ring.Dispose();
             window.Dispose();
             // Last: it may wait a moment for Claude Code to end, and the widget is off the screen by then.
             if (runner != null) runner.Dispose();
+        }
+
+        // ---- The picture ----
+
+        private ScreenModel CurrentModel()
+        {
+            return numbers.Model(TimeZoneInfo.Local, CultureInfo.CurrentCulture);
         }
 
         private void ShowNumbers()
         {
             if (disposed) return;
             TimeZoneInfo.ClearCachedData();            // the Windows time zone may have changed
-            ScreenModel model = numbers.Model(TimeZoneInfo.Local, CultureInfo.CurrentCulture);
+            ScreenModel model = CurrentModel();
             view.Show(model);
             window.Show(model);
+            if (ring != null) ring.Show(model);
+        }
+
+        private Rect PictureOnScreen()
+        {
+            return new Rect(window.Position, new Size(PictureSize.Width * window.Scale, PictureSize.Height * window.Scale));
+        }
+
+        private void StartOrStopMotion()
+        {
+            if (pauses.ShouldMove) motion.Start(view);
+            else motion.Stop();
+        }
+
+        // ---- The menu's choices ----
+
+        private MenuState State()
+        {
+            return new MenuState
+            {
+                Animation = settings.Animation,
+                AlwaysOnTop = settings.AlwaysOnTop,
+                StartWithWindows = startup.IsOn
+            };
+        }
+
+        // The only way settings are changed. Other parts save settings too, so the file is read again first
+        // and only this one value changes in it. If saving fails, the choice still holds until the widget closes.
+        private void Change(Action<Settings> change)
+        {
+            change(settings);
+            Settings saved = store.LoadSettings();
+            change(saved);
+            store.SaveSettings(saved);
+        }
+
+        private void SetAnimation(bool on)
+        {
+            if (disposed) return;
+            Change(delegate(Settings s) { s.Animation = on; });
+            pauses.AnimationOn = on;
+        }
+
+        private void SetAlwaysOnTop(bool on)
+        {
+            if (disposed) return;
+            Change(delegate(Settings s) { s.AlwaysOnTop = on; });
+            window.AlwaysOnTop = on;
+        }
+
+        // If it fails, the menu shows the truth the next time it opens.
+        private void SetStartWithWindows(bool on)
+        {
+            if (disposed) return;
+            if (on) startup.TurnOn();
+            else startup.TurnOff();
         }
 
         private void SignIn()
@@ -252,56 +355,41 @@ namespace Campfire
         {
             if (ended || disposed) return;
             ended = true;
+            if (ring != null) ring.Dispose();
             Action what = Ended;
             if (what != null) what();
         }
-    }
 
-    // The live widget's right-click menu, until F17 replaces it.
-    internal sealed class LiveMenu : IDisposable
-    {
-        private Forms.ContextMenuStrip menu;           // built when first needed, because it costs memory
+        // ---- The place on the screen ----
 
-        public event Action CheckRequested;
-        public event Action SignInRequested;
-        public event Action QuitRequested;
-
-        internal Forms.ContextMenuStrip Menu
+        // Never saved: only the owner's own moves are.
+        private void PlaceWindow()
         {
-            get
-            {
-                if (menu == null)
-                {
-                    menu = new Forms.ContextMenuStrip();
-                    menu.Items.Add("Check now", null, delegate { Raise(CheckRequested); });
-                    menu.Items.Add("Sign in", null, delegate { Raise(SignInRequested); });
-                    menu.Items.Add("Quit", null, delegate { Raise(QuitRequested); });
-                }
-                return menu;
-            }
+            IList<ScreenArea> now = screens();
+            if (AnyScreen(now)) window.Position = PositionMemory.Place(settings, now, PictureSize);
         }
 
-        // Brought to the front for the reason given at SampleMenu.Open.
-        public void Open(Point place)
+        private void RememberPlace()
         {
-            var pointer = new Drawing.Point((int)place.X, (int)place.Y);
-            Drawing.Rectangle area = Forms.Screen.FromPoint(pointer).WorkingArea;
-            Menu.Show(SampleMenu.Corner(pointer, Menu.PreferredSize, area));
-            SetForegroundWindow(menu.Handle);
+            IList<ScreenArea> now = screens();
+            Point place = window.Position;
+            if (AnyScreen(now)) Change(delegate(Settings s) { PositionMemory.Remember(s, now, place); });
+            pauses.Look();
         }
 
-        public void Dispose()
+        private void ResetPosition()
         {
-            if (menu != null) menu.Dispose();
+            if (disposed) return;
+            IList<ScreenArea> now = screens();
+            if (AnyScreen(now)) Change(delegate(Settings s) { PositionMemory.Forget(s, now); });
+            window.MoveToStart();
+            pauses.Look();
         }
 
-        private static void Raise(Action what)
+        // Windows can say for a moment that there are none.
+        private static bool AnyScreen(IList<ScreenArea> now)
         {
-            if (what != null) what();
+            return PositionMemory.Key(now).Length > 0;
         }
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool SetForegroundWindow(IntPtr window);
     }
 }
