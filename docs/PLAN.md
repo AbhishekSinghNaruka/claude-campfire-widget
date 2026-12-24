@@ -292,6 +292,7 @@ How F06 to F08 share the screen:
 - **F08 doesn't know `CampfireView`.** It holds any picture of that size, so both can be built at the same time. It has 4 clear units around the picture for the soft shadow. The widget's position always means the corner of the 160 × 120 picture.
 - **F08's `Show`** uses only `State` (is the Sign in area a button?) and `HoverText`. The app gives the same model to the picture and to the window.
 - **F08, extras for the app:** `Position`, `Scale`, `AlwaysOnTop`, `MoveToStart()`, `Handle`, and the events `ScreensChanged` (F15) and `Closed`, raised when something other than the app closes the window: the app then quits.
+- **For F17, from the F14 and F15 review:** place the widget again on `SystemEvents.DisplaySettingsChanged`, not at the window's own message, because Windows Forms still gives the old screens then. The menu opened from the ring must take the foreground, or a click elsewhere won't close it. Known limit: if Explorer is too busy at Windows start, the ring can be missing until Explorer or the widget restarts.
 - **Checks that disturb the owner** (Win + D, moving other windows, changing the scaling or unplugging a screen) are never done by agents. The orchestrator collects them and asks the owner.
 
 How F10 to F13 behave:
@@ -382,7 +383,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
 | 4. Real numbers: F10 to F13 | In `main` since 24 Dec 2026, pull request 3 |
-| 5. Living on Windows: F14 to F19 | F15 merged, reviewed together with F14. F14 building. F16, F18, F17 and F19 waiting. The owner approved building F18 and F19 on 24 Dec 2026; the owner runs the firewall scripts and turns on Start with Windows personally |
+| 5. Living on Windows: F14 to F19 | F14 and F15 accepted. F16 building. F18, F17 and F19 waiting. The owner approved building F18 and F19 on 24 Dec 2026; the owner runs the firewall scripts and turns on Start with Windows personally |
 | 6. Full day and README: F20, F21 | Waiting |
 
 ## 10. Agent workflow
