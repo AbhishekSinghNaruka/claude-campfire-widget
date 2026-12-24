@@ -297,7 +297,7 @@ How F10 to F13 behave:
 - **F10, what is saved:** `settings.json`, `last.json` and `errors.log`, only in the widget folder. `LastData` holds the last good `Reading` and the two `ForecastMemory` values. A damaged file counts as missing, and saving never throws. `LoadLast` returns null for a reading from the future, because a changed clock must not make old numbers look live.
 - **F10, the log** takes only a time and an outcome or the answer of test 3b, never free text, so nothing private can get in. It keeps the newest 500 lines at most.
 - **F11, no sign-in** (seen on 24 December 2026 with an empty profile): exit code 0, an `assistant` line with `local_command_run.command` = `usage` but no `usage_report`, and a `result` line without `credential_expires_at`. Both missing means `SignInEnded`. Only one missing means `ReportChanged`. A report from a sign-in that ran out by itself has not been seen yet.
-- **F12, when test 3b failed:** automatic checks stop while no 5-hour window runs, but a click still checks. Otherwise the widget could never notice that Claude is in use again.
+- **F12, when test 3b failed:** automatic checks stop while no 5-hour window runs, also after a failed check, but a click still checks. Otherwise the widget could never notice that Claude is in use again.
 - **F11, too old:** the version number of the file `claude.exe` is below 2.1.318. It is read without starting the program.
 - **F11, its own processes:** each one runs in a Windows job that ends with the widget, so only processes the widget started can be stopped, together with anything they started. Their output is never logged. The sign-in is different: only Claude Code itself is in its job, because the browser it opens belongs to the owner and must never be closed.
 - **F11, environment:** `NODE_OPTIONS`, `BUN_OPTIONS` and `NODE_TLS_REJECT_UNAUTHORIZED` are removed too, because they could load foreign code into Claude Code or switch off its certificate checks. The owner's proxy settings stay.
@@ -377,7 +377,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
-| 4. Real numbers: F10 to F13 | F10 and F11 built, in review. F12 building. F13 waiting |
+| 4. Real numbers: F10 to F13 | F10 and F12 accepted. F11 in its last check. F13 building |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
 
