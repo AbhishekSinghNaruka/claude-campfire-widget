@@ -135,15 +135,15 @@ Rules for all of them:
 | Owns | `src/Ui/MotionPauses.cs` | `src/Ui/WidgetMenu.cs`; takes over `src/App.cs` |
 | Needs | F07, F08 | F13 to F16 |
 | Tests | Covered, part covered, locked, battery saver, Windows animations off, turned off in the menu | All seven items, from the widget and from the ring; Quit leaves nothing running |
-| Done | Close to 0% processor when paused | Start with Windows is shown but greyed out until F18 is approved |
+| Done | Close to 0% processor when paused | Start with Windows works through F18, which was built first |
 
-**Stop here.** The owner approves F18 and F19 separately before either is added.
+The owner approved building F18 and F19 on 24 December 2026. No agent runs the firewall scripts or turns on Start with Windows for real.
 
 | | F18 Start with Windows | F19 Firewall rule |
 |---|---|---|
 | Goal | Start after you sign in to Windows, if you turn it on | Block the widget's program from the internet |
 | Spec | §3, §5, §14 Traps | §7 rule 2 |
-| Owns | `src/Core/StartWithWindows.cs`; one line in `src/Ui/WidgetMenu.cs` | `tools/add-firewall-rule.ps1`, `tools/remove-firewall-rule.ps1` |
+| Owns | `src/Core/StartWithWindows.cs` | `tools/add-firewall-rule.ps1`, `tools/remove-firewall-rule.ps1` |
 | Needs | F17, Q1 | A built widget |
 | Tests | On and off; widget moved to another folder; started from File Explorer; real restart | The rule names only the widget's program; remove leaves nothing behind |
 | Done | It is off until you turn it on | You approve the Windows prompt yourself |
@@ -168,7 +168,7 @@ Features listed "together" share no files and don't need each other. Section 10 
 | 2 | `step-2-rules` | F01, then F02 + F03 + F04 together, then F05 | Smaller for F01 and F03 |
 | 3 | `step-3-campfire` | F06 + F08 together, then F07, then F09. **Stop** | Stronger for F06 to F08 |
 | 4 | `step-4-real-numbers` | F10 + F11 + F12 together, then F13 | Smaller for F10 and F12 |
-| 5 | `step-5-windows` | F14 + F15 + F16 together, then F17. **Stop.** F18, F19 | Smaller for F14, F15 and F18 |
+| 5 | `step-5-windows` | F15, F14, F16, F18, then F17, then F19 | Smaller for F14, F15 and F18 |
 | 6 | `step-6-full-day` | F20, the full day, F21 | Smaller for both |
 
 Each developer uses its own branch, such as `f02-code` and `f02-tests`, in a worktree under `.worktrees/`. Usage limits are in section 10.
@@ -292,6 +292,11 @@ How F06 to F08 share the screen:
 - **F08 doesn't know `CampfireView`.** It holds any picture of that size, so both can be built at the same time. It has 4 clear units around the picture for the soft shadow. The widget's position always means the corner of the 160 × 120 picture.
 - **F08's `Show`** uses only `State` (is the Sign in area a button?) and `HoverText`. The app gives the same model to the picture and to the window.
 - **F08, extras for the app:** `Position`, `Scale`, `AlwaysOnTop`, `MoveToStart()`, `Handle`, and the events `ScreensChanged` (F15) and `Closed`, raised when something other than the app closes the window: the app then quits.
+- **Known limit of the ring (F14):** if Explorer is too busy at Windows start, the ring can be missing until Explorer or the widget restarts.
+- **Screens (F17):** the widget is placed again at WidgetWindow's own ScreensChanged. That comes half a second after Windows' message, when Windows Forms knows the new screens.
+- **Tests on an invisible desktop:** test.ps1 shows nothing on the owner's screen. `-OnScreen` runs the tests on the real one; three tests are skipped otherwise or without two screens. There is no real pointer there, so a fake right-click needs its press and release delivered together.
+- **Memory (F17):** 59.5 MB of private memory in one real run with the menu opened three times (limit 60). F20 must watch it.
+- **Repair of the Startup shortcut (F18):** a program on a drive that isn't connected counts as gone, so starting a second copy would take over the shortcut.
 - **Checks that disturb the owner** (Win + D, moving other windows, changing the scaling or unplugging a screen) are never done by agents. The orchestrator collects them and asks the owner.
 
 How F10 to F13 behave:
@@ -381,8 +386,8 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
-| 4. Real numbers: F10 to F13 | Approved by the owner on 24 Dec 2026 |
-| 5. Living on Windows: F14 to F19 | Waiting |
+| 4. Real numbers: F10 to F13 | In `main` since 24 Dec 2026, pull request 3 |
+| 5. Living on Windows: F14 to F19 | All built, reviewed and merged. Waiting for the last checks and the owner's yes. The owner approved building F18 and F19 on 24 Dec 2026; the owner runs the firewall scripts and turns on Start with Windows personally |
 | 6. Full day and README: F20, F21 | Waiting |
 
 ## 10. Agent workflow
