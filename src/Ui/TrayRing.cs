@@ -94,7 +94,7 @@ namespace Campfire
         {
             List<string> lines = new List<string>();
             if (!HasNumbers(model)) lines.Add("Claude Campfire");
-            if (model.State != ScreenState.Live && model.PlateText != null) lines.Add(model.PlateText);
+            if (model.PlateText != null) lines.Add(model.PlateText);
             if (HasNumbers(model))
             {
                 lines.Add("5-hour " + model.FiveHour.Left + "% left");
