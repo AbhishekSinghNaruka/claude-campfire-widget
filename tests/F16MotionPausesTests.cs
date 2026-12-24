@@ -345,6 +345,81 @@ namespace Campfire.Tests
             Check.Equal(expected, MotionPauses.IsCovered(picture, above), what);
         }
 
+        // ---- Which windows are above
+
+        public static void WindowsAboveAreFoundAndBelowAreNot()
+        {
+            using (var s = new Stack())
+            {
+                IntPtr below = s.Add(131, 83, 0), middle = s.Add(137, 89, 0), above = s.Add(149, 97, 0);
+                s.TopToBottom(above, middle, below);
+                s.Finds(middle, above, true, "the window above");
+                s.Finds(middle, below, false, "the window below");
+                s.Finds(middle, middle, false, "the window itself");
+                s.TopToBottom(below, middle, above);
+                s.Finds(middle, below, true, "moved above");
+                s.Finds(middle, above, false, "moved below");
+            }
+        }
+
+        public static void TenWindowsAboveAreAllFound()
+        {
+            using (var s = new Stack())
+            {
+                IntPtr bottom = s.Add(127, 79, 0);
+                var order = new List<IntPtr>();
+                for (int i = 0; i < 10; i++) order.Add(s.Add(151 + 2 * i, 101 + 2 * i, 0));
+                order.Add(bottom);
+                s.TopToBottom(order.ToArray());
+                for (int i = 0; i < 10; i++) s.Finds(bottom, order[i], true, "window " + i + " of ten");
+            }
+        }
+
+        public static void WindowsThatDoNotCount()
+        {
+            using (var s = new Stack())
+            {
+                IntPtr bottom = s.Add(127, 79, 0), plain = s.Add(139, 91, 0), hidden = s.Add(157, 103, 0),
+                    minimized = s.Add(163, 107, 0), layered = s.Add(167, 109, 0x80000), through = s.Add(173, 113, 0x20);
+                ShowWindow(hidden, 0);
+                ShowWindow(minimized, 7);                       // minimized without taking the focus
+                s.TopToBottom(through, layered, minimized, hidden, plain, bottom);
+                Check.True(IsIconic(minimized), "the test could not minimize a window");
+                s.Finds(bottom, plain, true, "a plain window");
+                s.Finds(bottom, hidden, false, "a hidden window");
+                s.Finds(bottom, minimized, false, "a minimized window");
+                s.Finds(bottom, layered, false, "a layered window");
+                s.Finds(bottom, through, false, "a click-through window");
+            }
+        }
+
+        public static void ACloakedWindowDoesNotCount()
+        {
+            using (var s = new Stack())
+            {
+                IntPtr bottom = s.Add(127, 79, 0), cloaked = s.Add(179, 119, 0);
+                s.TopToBottom(cloaked, bottom);
+                int yes = 1, state;
+                // Only where Windows can cloak: an invisible desktop may have no window manager for it.
+                if (DwmSetWindowAttribute(cloaked, 13, ref yes, 4) != 0) return;
+                if (DwmGetWindowAttribute(cloaked, 14, out state, 4) != 0 || state == 0) return;
+                s.Finds(bottom, cloaked, false, "a cloaked window");
+            }
+        }
+
+        public static void OwnProcessWindowsAreLeftOut()
+        {
+            using (var s = new Stack())
+            {
+                IntPtr bottom = s.Add(127, 79, 0), above = s.Add(181, 121, 0);
+                s.TopToBottom(above, bottom);
+                s.Finds(bottom, above, true, "with own = 0");
+                uint me = (uint)Process.GetCurrentProcess().Id;
+                Check.Equal(0, MotionPauses.WindowsAbove(bottom, me).Count(r => r.Size == new Size(181, 121)),
+                    "windows of the own process");
+            }
+        }
+
         // ---- The public constructor
 
         public static void ARealWindowOnTop()
@@ -484,6 +559,63 @@ namespace Campfire.Tests
 
             public void Dispose() { window.Close(); }
         }
+
+        // Small windows of the test program, placed and measured in real pixels.
+        private sealed class Stack : IDisposable
+        {
+            private readonly List<IntPtr> windows = new List<IntPtr>();
+            private readonly IntPtr awareness = SetThreadDpiAwarenessContext(new IntPtr(-4));
+
+            public IntPtr Add(int width, int height, int extraStyle)
+            {
+                // A tool window that never takes the focus; a visible popup without a border.
+                IntPtr w = CreateWindowEx(0x08000080 | extraStyle, "STATIC", "", 0x90000000, 60, 60, width, height,
+                    IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                Check.True(w != IntPtr.Zero, "the test could not make a window");
+                windows.Add(w);
+                return w;
+            }
+
+            // Each one goes behind the one before it. Nothing is moved, sized or activated.
+            public void TopToBottom(params IntPtr[] order)
+            {
+                Check.True(SetWindowPos(order[0], IntPtr.Zero, 0, 0, 0, 0, 0x13), "SetWindowPos failed");
+                for (int i = 1; i < order.Length; i++)
+                    Check.True(SetWindowPos(order[i], order[i - 1], 0, 0, 0, 0, 0x13), "SetWindowPos failed");
+            }
+
+            public void Finds(IntPtr from, IntPtr window, bool expected, string what)
+            {
+                Native r;
+                Check.True(GetWindowRect(window, out r), "GetWindowRect failed");
+                var rect = new Rect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+                List<Rect> found = MotionPauses.WindowsAbove(from, 0);
+                // The rectangle it has now, so a minimized window is looked for where Windows put it.
+                Check.Equal(expected, found.Contains(rect), what + ": " + rect);
+            }
+
+            public void Dispose()
+            {
+                foreach (IntPtr w in windows) DestroyWindow(w);
+                SetThreadDpiAwarenessContext(awareness);
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Native { public int Left, Top, Right, Bottom; }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr CreateWindowEx(int extra, string type, string title, uint style, int x, int y,
+            int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr data);
+        [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr window);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Native rect);
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+        [DllImport("user32.dll")] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+        [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+        [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
 
         private static bool Pump(int ms, Func<bool> until = null)
         {
