@@ -372,6 +372,41 @@ namespace Campfire.Tests
                 }
         }
 
+        public static void UnlockingAfterTheClockWentBack()
+        {
+            using (var r = new Rig())
+            {
+                r.Start();
+                r.End(r.Normal());
+                r.Live.SetPaused(true);
+                r.Clock.Now = r.At("09:59:50");
+                r.Live.SetPaused(false);
+                r.Clock.Now = r.At("10:01:15");
+                r.Poke();
+                r.Begun("unlocking with the clock 20 seconds back");
+            }
+        }
+
+        // The picture from before the sleep must not stay until the check ends.
+        public static void WakingDuringACheckShowsItsAge()
+        {
+            using (var r = new Rig())
+            {
+                r.Start();
+                r.End(r.Normal());
+                r.Clock.Now = r.At("10:05:10");
+                r.Poke();
+                r.Begun("5 minutes");
+                r.Live.SetPaused(true);
+                r.Clock.Now = r.At("10:40:00");
+                int before = r.Changes;
+                r.Live.SetPaused(false);
+                Check.True(r.Changes > before, "no Changed on waking");
+                r.Shows("on waking during a check");
+                Check.Equal(ScreenState.Faded, r.Model().State, "state on waking");
+            }
+        }
+
         public static void FifteenMinutesOnBattery()
         {
             using (var r = new Rig())
@@ -504,8 +539,9 @@ namespace Campfire.Tests
                     r.Settled(false, "two checks without a window, kind " + kind);
                     // Settled once: what follows can't change it.
                     r.CheckAt("10:10:10", r.Unused("10:10:10", "15:10:00"));
+                    r.CheckAt("10:15:10", r.Unused("10:15:10", "15:10:00"));
                     r.CheckAt("15:10:10", r.Unused("15:10:10", "20:10:00"));
-                    r.CheckAt("20:10:10", r.Unused("20:10:10", "23:59:00"));
+                    r.CheckAt("15:15:10", r.Unused("15:15:10", "20:10:00"));
                     r.Settled(false, "after it was settled");
                 }
         }
@@ -536,13 +572,17 @@ namespace Campfire.Tests
                 r.Start();
                 r.End(r.NoWindow("10:00:10", 0));
                 r.CheckAt("10:05:10", r.Unused("10:05:10", "15:05:00"));
-                r.Unsettled("a new window once");
-                r.CheckAt("10:10:10", r.Unused("10:10:10", "15:05:00"));
-                r.Unsettled("the same window again");
+                // The reported reset may shift by a few seconds: still the same window.
+                r.CheckAt("10:10:10", r.Unused("10:10:10", "15:05:04"));
+                r.CheckAt("10:15:10", r.Unused("10:15:10", "15:04:58"));
+                r.CheckAt("10:20:10", r.Unused("10:20:10", "15:05:00"));
+                r.Unsettled("one new window, however often it is seen");
                 before.AlwaysOnTop = true;                   // changed by someone else after the start
                 before.Places["two screens"] = new Point(-56, 78);
                 Check.True(r.Store.SaveSettings(before), "the test could not save");
-                r.CheckAt("15:05:10", r.Unused("15:05:10", "15:15:00"));
+                r.CheckAt("15:05:10", r.Unused("15:05:10", "20:05:00"));
+                r.Unsettled("a second new window, not confirmed yet");
+                r.CheckAt("15:10:10", r.Unused("15:10:10", "20:04:57"));
                 r.Settled(true, "a new window twice");
                 Settings after = r.Store.LoadSettings();
                 Check.True(!after.Animation, "Animation was lost");
@@ -550,7 +590,7 @@ namespace Campfire.Tests
                 Check.Equal(2, after.Places.Count, "places");
                 Check.Equal(new Point(-56, 78), after.Places["two screens"], "the second place");
                 // It counts at once: no window, no check.
-                r.NoCheckAt("15:15:10", "without a window, once settled");
+                r.NoCheckAt("20:05:10", "without a window, once settled");
                 Check.Equal(NextMessage, r.Model().HoverText.Split('\n')[1], "hover without a window");
             }
         }
@@ -562,6 +602,7 @@ namespace Campfire.Tests
                 r.Start();
                 r.End(r.NoWindow("10:00:10", 0));
                 r.CheckAt("10:05:10", r.Unused("10:05:10", "15:05:00"));
+                r.CheckAt("10:10:10", r.Unused("10:10:10", "15:05:00"));
                 r.CheckAt("15:05:10", r.NoWindow("15:05:10", 0));
                 r.Unsettled("once, then one check without a window");
                 r.CheckAt("15:10:10", r.NoWindow("15:10:10", 0));
@@ -604,10 +645,13 @@ namespace Campfire.Tests
                 r.Start();
                 r.End(r.NoWindow("10:00:10", 0));
                 r.CheckAt("10:05:10", r.Unused("10:05:10", "15:05:00"));
+                r.CheckAt("10:10:10", r.Unused("10:10:10", "15:05:00"));
                 r.Restart("15:05:10");
                 r.End(r.Unused("15:05:10", "20:05:00"));
+                r.CheckAt("15:10:10", r.Unused("15:10:10", "20:05:00"));
                 r.Unsettled("once before and once after a restart");
-                r.CheckAt("20:05:10", r.Unused("20:05:10", "23:59:00"));
+                r.CheckAt("20:05:10", r.Unused("20:05:10", "1.01:05:00"));
+                r.CheckAt("20:10:10", r.Unused("20:10:10", "1.01:05:00"));
                 r.Settled(true, "twice after the restart, the first against the saved reading");
             }
         }
@@ -618,25 +662,138 @@ namespace Campfire.Tests
             {
                 r.Start();
                 r.End(r.NoWindow("10:00:10", 0));
-                r.CheckAt("10:05:10", Ok(r.At("10:05:10"), 0.1, r.At("15:05:00"), 40, WeekEnds));
-                r.CheckAt("15:05:10", Ok(r.At("15:05:10"), 0.1, r.At("20:05:00"), 40, WeekEnds));
-                r.CheckAt("20:05:10", Ok(r.At("20:05:10"), 0.1, r.At("23:59:00"), 40, WeekEnds));
+                foreach (int hour in new[] { 10, 15, 20 })
+                    foreach (string minute in new[] { ":05:10", ":10:10" })
+                        r.CheckAt(hour + minute, Ok(r.At(hour + minute), 0.1, r.At(hour + ":05:00").AddHours(5), 40, WeekEnds));
                 r.Unsettled("new windows with 0.1 used");
             }
         }
 
-        public static void WindowTestNotAgainAfterARestart()
+        // The owner starts right after each reset, so the first check already sees a window with 0 used.
+        public static void WindowTestTheOwnerAtEveryReset()
+        {
+            using (var r = new Rig())
+            {
+                r.Start();
+                r.End(r.NoWindow("10:00:10", 0));
+                foreach (int hour in new[] { 10, 15, 20 })
+                {
+                    r.CheckAt(hour + ":05:10", Ok(r.At(hour + ":05:10"), 0, r.At(hour + ":05:00").AddHours(5), 40, WeekEnds));
+                    r.CheckAt(hour + ":10:10", Ok(r.At(hour + ":10:10"), 3, r.At(hour + ":05:00").AddHours(5), 40, WeekEnds));
+                }
+                r.Unsettled("the owner using Claude after three resets");
+            }
+        }
+
+        public static void WindowTestConfirmedAfterAFailure()
+        {
+            using (var r = new Rig())
+            {
+                r.Start();
+                r.End(r.NoWindow("10:00:10", 0));
+                r.CheckAt("10:05:10", r.Unused("10:05:10", "15:05:00"));
+                r.CheckAt("10:10:10", Bad(CheckOutcome.NoLimits));
+                r.CheckAt("10:15:10", r.Unused("10:15:10", "15:05:00"));
+                r.CheckAt("15:05:10", r.Unused("15:05:10", "20:05:00"));
+                r.CheckAt("15:10:10", Bad(CheckOutcome.Failed));
+                r.Unsettled("a failure after the second new window");
+                r.CheckAt("15:15:10", r.Unused("15:15:10", "20:05:00"));
+                r.Settled(true, "two new windows, each confirmed after a failure");
+            }
+        }
+
+        // A check 70 seconds later neither confirms a new window nor drops it.
+        public static void WindowTestAClickInBetween()
+        {
+            using (var r = new Rig())
+            {
+                r.Start();
+                r.End(r.NoWindow("10:00:10", 0));
+                r.CheckAt("10:05:10", r.Unused("10:05:10", "15:05:00"));
+                r.ClickAt("10:06:20", r.Unused("10:06:20", "15:05:00"));
+                r.CheckAt("10:11:20", r.Unused("10:11:20", "15:05:00"));
+                r.CheckAt("15:05:10", r.Unused("15:05:10", "20:05:00"));
+                r.ClickAt("15:06:20", r.Unused("15:06:20", "20:05:00"));
+                r.Unsettled("a click 70 seconds after the second new window");
+                r.CheckAt("15:11:20", r.Unused("15:11:20", "20:05:00"));
+                r.Settled(true, "both new windows confirmed after a click");
+            }
+        }
+
+        public static void WindowTestAWindowHalfOver()
+        {
+            using (var r = new Rig())
+            {
+                r.Start();
+                r.End(r.NoWindow("10:00:10", 0));
+                foreach (int hour in new[] { 10, 12, 14 })
+                    foreach (string minute in new[] { ":05:10", ":10:10" })
+                        r.CheckAt(hour + minute, Ok(r.At(hour + minute), 0, r.At(hour + ":05:00").AddHours(2), 40, WeekEnds));
+                r.Unsettled("windows that end 2 hours ahead");
+            }
+        }
+
+        public static void WindowTestTheSameWindowCountsOnce()
+        {
+            using (var r = new Rig())
+            {
+                r.Start();
+                r.End(r.NoWindow("10:00:10", 0));
+                r.CheckAt("10:05:10", r.Unused("10:05:10", "15:05:00"));
+                r.ClickAt("10:07:20", r.Unused("10:07:20", "15:05:00"));
+                r.CheckAt("10:12:20", r.NoWindow("10:12:20", 0));
+                r.CheckAt("10:17:20", r.Unused("10:17:20", "15:05:00"));
+                r.CheckAt("10:22:20", r.Unused("10:22:20", "15:05:00"));
+                r.Unsettled("one window that was missing from one report");
+            }
+        }
+
+        public static void WindowTestAFailureBetweenTwoWithout()
+        {
+            using (var r = new Rig())
+            {
+                r.Start();
+                r.End(r.NoWindow("10:00:10", 0));
+                r.CheckAt("10:05:10", Bad(CheckOutcome.Failed));
+                r.CheckAt("10:10:10", r.NoWindow("10:10:10", 0));
+                r.Unsettled("two checks without a window and a failure between");
+                r.CheckAt("10:15:10", r.NoWindow("10:15:10", 0));
+                r.Settled(false, "two directly after each other");
+            }
+        }
+
+        public static void WindowTestTrueCanBeOverturned()
         {
             using (var r = new Rig())
             {
                 r.Settle(true);
                 r.Start();
                 r.End(r.NoWindow("10:00:10", 0));
-                r.Clock.Now = r.At("10:05:10");
-                r.Live.CheckNow();
-                r.Begun("a click without a window");
-                r.End(r.NoWindow("10:05:10", 0));
-                r.Pump(100);
+                r.ClickAt("10:05:10", Bad(CheckOutcome.NoLimits));
+                r.ClickAt("10:10:10", r.NoWindow("10:10:10", 0));
+                r.Pump(50);
+                Check.Equal((bool?)true, r.Store.LoadSettings().CheckStartsWindow, "the answer with a failure between");
+                Check.True(!r.Log().Contains("Window test"), "logged with a failure between");
+                r.ClickAt("10:15:10", r.NoWindow("10:15:10", 0));
+                r.Overturned("two checks without a window");
+                // From now on it checks by itself again.
+                r.CheckAt("10:20:10", r.NoWindow("10:20:10", 0));
+                r.Overturned("another check");
+            }
+        }
+
+        public static void WindowTestTrueIsNotSettledAgain()
+        {
+            using (var r = new Rig())
+            {
+                r.Settle(true);
+                r.Start();
+                r.End(r.NoWindow("10:00:10", 0));
+                r.ClickAt("10:05:10", r.Unused("10:05:10", "15:05:00"));
+                r.CheckAt("10:10:10", r.Unused("10:10:10", "15:05:00"));
+                r.ClickAt("15:05:10", r.Unused("15:05:10", "20:05:00"));
+                r.CheckAt("15:10:10", r.Unused("15:10:10", "20:05:00"));
+                r.Pump(50);
                 Check.Equal((bool?)true, r.Store.LoadSettings().CheckStartsWindow, "the settled answer");
                 Check.Equal("", r.Log(), "log after a restart");
             }
@@ -763,11 +920,11 @@ namespace Campfire.Tests
         public static void AppLeavesNothing()
         {
             List<DispatcherTimer> before = Timers();
-            int handlers = SystemHandlers();
+            int handlers = SystemHandlers().Count;
             using (var r = new AppRig(null))
             {
                 IntPtr window = r.App.Window.Handle;
-                Check.True(SystemHandlers() >= handlers + 2, "the app doesn't listen to locking and to sleep");
+                Check.True(SystemHandlers().Count >= handlers + 2, "the app doesn't listen to locking and to sleep");
                 PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);       // WM_CLOSE
                 Check.True(r.WaitFor(() => r.Ended > 0, 2500), "no Ended after WM_CLOSE");
                 r.App.Dispose();
@@ -777,7 +934,7 @@ namespace Campfire.Tests
                 Check.Equal(1, r.Ended, "Ended after WM_CLOSE and Dispose twice");
                 Check.True(!IsWindow(window), "the window is left");
                 Check.Equal(0, Timers().Except(before).Count(), "timers left after Dispose");
-                Check.Equal(handlers, SystemHandlers(), "handlers of Windows events left after Dispose");
+                Check.Equal(handlers, SystemHandlers().Count, "handlers of Windows events left after Dispose");
             }
         }
 
@@ -822,6 +979,32 @@ namespace Campfire.Tests
                 Check.Equal(4, r.Checks.Started, "checks after 6 minutes on battery");
                 r.Laptop("plugged in");
                 r.Begun("plugging in after 6 minutes");
+            }
+        }
+
+        // Hands the widget's own handlers what Windows would give them. Nobody else gets it.
+        public static void AppHearsWindowsEvents()
+        {
+            using (var r = new AppRig(null))
+            {
+                r.End(Ok(r.Clock.Now, 20, r.Clock.Now.AddHours(3), 40, WeekEnds));
+                var pairs = new EventArgs[,]
+                {
+                    { new PowerModeChangedEventArgs(PowerModes.Suspend), new PowerModeChangedEventArgs(PowerModes.Resume) },
+                    { new SessionSwitchEventArgs(SessionSwitchReason.SessionLock), new SessionSwitchEventArgs(SessionSwitchReason.SessionUnlock) }
+                };
+                for (int i = 0; i < 2; i++)
+                {
+                    string what = i == 0 ? "sleep" : "lock";
+                    r.Raise(pairs[i, 0]);
+                    r.Clock.Now = r.Clock.Now.AddMinutes(2);
+                    r.App.Numbers.CheckNow();
+                    r.Pump(Quiet);
+                    Check.Equal(i + 1, r.Checks.Started, "checks after Windows' " + what + " event");
+                    r.Raise(pairs[i, 1]);
+                    r.Begun("the end of the " + what);
+                    r.End(Ok(r.Clock.Now, 20, r.Clock.Now.AddHours(3), 40, WeekEnds));
+                }
             }
         }
 
@@ -1098,6 +1281,14 @@ namespace Campfire.Tests
                 End(result);
             }
 
+            public void ClickAt(string time, CheckResult result)
+            {
+                Clock.Now = At(time);
+                Live.CheckNow();
+                Begun("a click at " + time);
+                End(result);
+            }
+
             public void NoCheckAt(string time, string why)
             {
                 int before = Checks.Started;
@@ -1131,6 +1322,12 @@ namespace Campfire.Tests
                 Pump(50);
                 Check.Equal((bool?)null, Store.LoadSettings().CheckStartsWindow, "the window test after " + when);
                 Check.True(!Log().Contains("Window test"), "the window test was logged after " + when);
+            }
+
+            public void Overturned(string when)
+            {
+                WaitFor(() => Store.LoadSettings().CheckStartsWindow == false, 1000);
+                Settled(false, when);
             }
 
             public void Settled(bool answer, string when)
@@ -1195,6 +1392,15 @@ namespace Campfire.Tests
                     else laptop.PowerChanged(what == "battery");
                 });
                 Pump(30);                                    // passed on to this thread
+            }
+
+            public void Raise(EventArgs e)
+            {
+                List<Delegate> own = SystemHandlers().Where(h => h.Method.DeclaringType == typeof(LaptopState)
+                    && h.Method.GetParameters()[1].ParameterType == e.GetType()).ToList();
+                Check.Equal(1, own.Count, "LaptopState's handlers for " + e.GetType().Name);
+                FromElsewhere(delegate { own[0].DynamicInvoke(null, e); });
+                Pump(30);
             }
 
             public void Choose(string text)
@@ -1274,22 +1480,23 @@ namespace Campfire.Tests
             return ((IEnumerable)list.GetValue(Dispatcher.CurrentDispatcher)).Cast<DispatcherTimer>().ToList();
         }
 
-        // How many of the widget's own handlers Windows' static events hold.
-        private static int SystemHandlers()
+        // The widget's own handlers that Windows' static events hold.
+        private static List<Delegate> SystemHandlers()
         {
             FieldInfo field = typeof(SystemEvents).GetField("_handlers", BindingFlags.Static | BindingFlags.NonPublic);
             Check.True(field != null, "this .NET has no SystemEvents._handlers, so the test can't find the handlers");
             var all = (IDictionary)field.GetValue(null);
-            if (all == null) return 0;
-            int count = 0;
+            var own = new List<Delegate>();
+            if (all == null) return own;
             foreach (IEnumerable list in all.Values)
                 foreach (object item in list)
                 {
                     FieldInfo call = item.GetType().GetField("_delegate", BindingFlags.Instance | BindingFlags.NonPublic);
                     Check.True(call != null, "this .NET has no SystemEventInvokeInfo._delegate");
-                    if (((Delegate)call.GetValue(item)).Method.DeclaringType.Assembly == typeof(LiveApp).Assembly) count++;
+                    var handler = (Delegate)call.GetValue(item);
+                    if (handler.Method.DeclaringType.Assembly == typeof(LiveApp).Assembly) own.Add(handler);
                 }
-            return count;
+            return own;
         }
 
         [DllImport("user32.dll")] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
