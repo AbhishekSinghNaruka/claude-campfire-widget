@@ -302,7 +302,8 @@ How F10 to F13 behave:
 - **F11, its own processes:** each one runs in a Windows job that ends with the widget, so only processes the widget started can be stopped, together with anything they started. Their output is never logged. The sign-in is different: only Claude Code itself is in its job, because the browser it opens belongs to the owner and must never be closed.
 - **F11, environment:** `NODE_OPTIONS`, `BUN_OPTIONS` and `NODE_TLS_REJECT_UNAUTHORIZED` are removed too, because they could load foreign code into Claude Code or switch off its certificate checks. The owner's proxy settings stay.
 
-- **F13, test 3b** uses the ordinary checks. Two in a row without a window: a check doesn't start one. A new window with exactly 0 used, twice: it does. Twice, because the owner may just have started using Claude. Without a window means within one run of the widget, 2 minutes to 4 hours apart.
+- **F13, test 3b** uses the ordinary checks. Two in a row without a window: a check doesn't start one. A new window that is still at exactly 0 used a few minutes later, twice: it does, because nobody was using Claude. Two later checks without a window overturn a "does". Without a window means within one run of the widget, 2 minutes to 4 hours apart.
+- **F13, known limits:** if test 3b says "does", a weekly reset without a window shows "Reset due, checking" until a click, and a new window is noticed after a click. Look at both again if that is the answer. If the clock is set back while offline, an old reading can look live again for up to 20 minutes.
 - **F13, when a check does start one:** after the window ends, the screen says 100% and "Starts with your next message", and it still fades after 20 minutes, so an old number never looks live.
 - **F13, the program:** no arguments starts the live widget, `--sample` the sample one. Until F17 the live menu has only Check now, Sign in and Quit.
 
