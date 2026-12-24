@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows;
 
@@ -27,6 +28,7 @@ namespace Campfire
 
         private readonly string folder;
         private readonly object gate = new object();   // the screen and the check can call at once
+        private bool settingsHeld;   // the last load could not open the file, so saving would lose it
 
         public static string DefaultFolder
         {
@@ -47,7 +49,20 @@ namespace Campfire
         public Settings LoadSettings()
         {
             var settings = new Settings();
-            Dictionary<string, object> data = LoadJson("settings.json");
+            Dictionary<string, object> data;
+            lock (gate)
+            {
+                try
+                {
+                    data = Parse(ReadText("settings.json"));
+                    settingsHeld = false;
+                }
+                catch (Exception error)
+                {
+                    data = null;
+                    settingsHeld = !IsMissing(error);
+                }
+            }
 
             var places = Field(data, "Places") as Dictionary<string, object>;
             if (places != null)
@@ -75,22 +90,26 @@ namespace Campfire
         {
             if (settings == null) throw new ArgumentNullException("settings");
             var places = new Dictionary<string, object>();
-            if (settings.Places != null)
+            try
             {
-                foreach (KeyValuePair<string, Point> place in settings.Places)
+                foreach (KeyValuePair<string, Point> place in settings.Places ?? new Dictionary<string, Point>())
                 {
                     // A number that is not finite would make the whole file unreadable.
                     if (string.IsNullOrWhiteSpace(place.Key) || !InRange(place.Value.X) || !InRange(place.Value.Y)) continue;
                     places[place.Key] = new Dictionary<string, object> { { "X", place.Value.X }, { "Y", place.Value.Y } };
                 }
             }
-            return SaveJson("settings.json", new Dictionary<string, object>
+            catch (InvalidOperationException) { return false; }   // Places changed by another thread
+            lock (gate)
             {
-                { "Places", places },
-                { "Animation", settings.Animation },
-                { "AlwaysOnTop", settings.AlwaysOnTop },
-                { "CheckStartsWindow", settings.CheckStartsWindow }
-            });
+                return !settingsHeld && SaveJson("settings.json", new Dictionary<string, object>
+                {
+                    { "Places", places },
+                    { "Animation", settings.Animation },
+                    { "AlwaysOnTop", settings.AlwaysOnTop },
+                    { "CheckStartsWindow", settings.CheckStartsWindow }
+                });
+            }
         }
 
         private static double? Coordinate(object value)
@@ -149,6 +168,9 @@ namespace Campfire
             Reading reading = last.Reading;
             if (reading == null || reading.Weekly == null)
                 throw new ArgumentException("A reading with a weekly limit is needed.", "last");
+            // LoadLast would refuse these, so keep the good file that is there.
+            if (!Usable(reading.Weekly.UsedPercent)
+                || (reading.FiveHour != null && !Usable(reading.FiveHour.UsedPercent))) return false;
 
             var models = new List<object>();
             if (reading.ModelWeekly != null)
@@ -228,7 +250,12 @@ namespace Campfire
         {
             double number;
             if (!double.TryParse(value as string, NumberStyles.Float, CultureInfo.InvariantCulture, out number)) return null;
-            return number >= 0 && !double.IsInfinity(number) ? number : (double?)null;
+            return Usable(number) ? number : (double?)null;
+        }
+
+        private static bool Usable(double percent)
+        {
+            return percent >= 0 && !double.IsInfinity(percent);   // false for "not a number" too
         }
 
         // Inputs are already UTC, so the ticks are written as they are.
@@ -286,14 +313,36 @@ namespace Campfire
 
         // ---- Files ----
 
+        // A virus scanner or backup can hold a file for a moment, so try a few times.
+        private static void Retry(Action action)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try { action(); return; }
+                catch (Exception error)
+                {
+                    bool held = error is UnauthorizedAccessException || (error is IOException && !IsMissing(error));
+                    if (!held || attempt == 5) throw;
+                    Thread.Sleep(50);
+                }
+            }
+        }
+
+        private static bool IsMissing(Exception error)
+        {
+            return error is FileNotFoundException || error is DirectoryNotFoundException;
+        }
+
         // "" when the file is missing, over 1 MB or not text. Throws when it can't be opened.
         private string ReadText(string name)
         {
             var file = new FileInfo(Path.Combine(folder, name));
             if (!file.Exists || file.Length > MaxBytes) return "";
+            byte[] bytes = null;
+            Retry(delegate { bytes = File.ReadAllBytes(file.FullName); });
             try
             {
-                string text = new UTF8Encoding(false, true).GetString(File.ReadAllBytes(file.FullName));
+                string text = new UTF8Encoding(false, true).GetString(bytes);
                 return text.IndexOf('\0') >= 0 ? "" : text.TrimStart('\uFEFF');
             }
             catch (DecoderFallbackException) { return ""; }
@@ -305,25 +354,52 @@ namespace Campfire
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, name);
             string temporary = path + ".tmp";
+            byte[] bytes = new UTF8Encoding(false).GetBytes(text);
             try
             {
-                File.WriteAllText(temporary, text, new UTF8Encoding(false));
-                if (File.Exists(path)) File.Replace(temporary, path, null);
-                else File.Move(temporary, path);
+                Retry(delegate
+                {
+                    if (File.Exists(temporary)) File.SetAttributes(temporary, FileAttributes.Normal);
+                    using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write))
+                    {
+                        stream.Write(bytes, 0, bytes.Length);
+                        stream.Flush(true);   // on the disk before it takes the old file's place
+                    }
+                });
+                Retry(delegate
+                {
+                    if (File.Exists(path)) File.Replace(temporary, path, null);
+                    else File.Move(temporary, path);
+                });
             }
             catch (Exception)
             {
-                try { File.Delete(temporary); }
+                try
+                {
+                    // Never delete the only copy: with the old file gone, the new one takes its place.
+                    if (File.Exists(path)) File.Delete(temporary);
+                    else
+                    {
+                        File.Move(temporary, path);
+                        return;
+                    }
+                }
                 catch (Exception) { }   // the next save overwrites it
                 throw;
             }
+        }
+
+        private static Dictionary<string, object> Parse(string text)
+        {
+            try { return new JavaScriptSerializer().DeserializeObject(text) as Dictionary<string, object>; }
+            catch (Exception) { return null; }
         }
 
         private Dictionary<string, object> LoadJson(string name)
         {
             lock (gate)
             {
-                try { return new JavaScriptSerializer().DeserializeObject(ReadText(name)) as Dictionary<string, object>; }
+                try { return Parse(ReadText(name)); }
                 catch (Exception) { return null; }
             }
         }
