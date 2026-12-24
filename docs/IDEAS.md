@@ -15,6 +15,7 @@ New ideas for Claude Campfire, in one place. Nothing here is built until the own
 | # | Idea | Added | Status | Notes |
 |---|---|---|---|---|
 | I2 | An option to cycle through several animations and backgrounds | 24 Dec 2026 | idea | Four backgrounds are saved for it: [Soft meadow, Pixel grass, Little window, Fading sky](backgrounds/saved-backgrounds.png). Little window has a box, which the spec doesn't allow today. To decide later: change by hand, by itself, or both |
+| I3 | An easy way to pause the widget, or switch it off and on | 24 Dec 2026 | idea | Partly planned: the menu (F17) can turn off the animation and quit the widget, and motion pauses by itself when it is covered or locked (F16). New here: one quick switch that also stops the usage checks, and an easy way to switch back on |
 
 ## Revisit later
 
