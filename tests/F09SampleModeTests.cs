@@ -1084,7 +1084,7 @@ namespace Campfire.Tests
 
             private static string WithoutTimes(string text)
             {
-                return Regex.Replace(text, @"(resets|check|from|about|by|out) [^\n]*", "$1 ...");
+                return Regex.Replace(text, @"(resets?|check|from|about|by|out) [^\n]*", "$1 ...");
             }
 
             private object Field(string name)
