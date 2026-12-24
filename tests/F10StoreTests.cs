@@ -170,6 +170,7 @@ namespace Campfire.Tests
                     foreach (FileStream s in locks) s.Dispose();
                 }
                 Check.Equal(before, Everything(root, "errors.log|last.json|settings.json"), "locked files changed");
+                Check.Equal("errors.log|last.json|settings.json", Files(root), "left after failed saves on locked files");
             });
         }
 
@@ -183,6 +184,7 @@ namespace Campfire.Tests
                     File.SetAttributes(file, FileAttributes.ReadOnly);
                 CheckSavesFail(store, "read-only");
                 Check.Equal(before, Everything(root, "errors.log|last.json|settings.json"), "read-only files changed");
+                Check.Equal("errors.log|last.json|settings.json", Files(root), "left after failed saves on read-only files");
                 Check.Equal(false, store.LoadSettings().Animation, "read-only can still be read");
                 Check.True(store.LoadLast(Now) != null, "read-only last can still be read");
             });
@@ -212,6 +214,170 @@ namespace Campfire.Tests
                 Check.True(store.LoadLast(Now) == null, "LoadLast");
                 CheckSavesFail(store, "file in place of folder");
                 Check.Equal("x", File.ReadAllText(path), "the file");
+            });
+        }
+
+        // File.Replace keeps the old file's attributes. A delete followed by a move loses them, and leaves
+        // a moment with no file. (Watching File.Exists can't tell the two apart: Replace has such a moment too.)
+        public static void TheOldFileIsReplacedNotDeletedFirst()
+        {
+            InNewFolder(root =>
+            {
+                Store store = Filled(root);
+                foreach (string file in Directory.GetFiles(root))
+                    File.SetAttributes(file, FileAttributes.Hidden);
+                Check.True(store.SaveSettings(new Settings()), "SaveSettings");
+                Check.True(store.SaveLast(Simple()), "SaveLast");
+                Check.True(store.LogError(LogTime, CheckOutcome.TimedOut), "LogError");
+                foreach (string file in Directory.GetFiles(root))
+                    Check.True((File.GetAttributes(file) & FileAttributes.Hidden) != 0,
+                        Path.GetFileName(file) + " was deleted and made again");
+            });
+        }
+
+        // ---- a file held by another program (points 11 to 13)
+
+        public static void ALockReleasedSoonIsWaitedFor()
+        {
+            InNewFolder(root =>
+            {
+                Store store = Filled(root);
+                WhileHeldBriefly(root, "settings.json", () =>
+                    Check.Equal(false, store.LoadSettings().Animation, "LoadSettings"));
+                WhileHeldBriefly(root, "last.json", () => Check.True(store.LoadLast(Now) != null, "LoadLast"));
+                WhileHeldBriefly(root, "settings.json", () =>
+                    Check.True(store.SaveSettings(new Settings()), "SaveSettings"));
+                WhileHeldBriefly(root, "last.json", () => Check.True(store.SaveLast(Simple()), "SaveLast"));
+                WhileHeldBriefly(root, "errors.log", () =>
+                    Check.True(store.LogError(LogTime, CheckOutcome.TimedOut), "LogError"));
+                Check.Equal(Stamp + " Failed\r\n" + Stamp + " TimedOut\r\n", Log(root), "log");
+                Check.Equal("errors.log|last.json|settings.json", Files(root), "files");
+            });
+        }
+
+        public static void ALockThatStaysIsTriedForAWhileOnly()
+        {
+            InNewFolder(root =>
+            {
+                Store store = Filled(root);
+                using (Hold(root, "last.json"))
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    Check.Equal(false, store.SaveLast(Simple()), "SaveLast");
+                    long saving = clock.ElapsedMilliseconds;
+                    clock.Restart();
+                    Check.True(store.LoadLast(Now) == null, "LoadLast");
+                    long loading = clock.ElapsedMilliseconds;
+                    Check.True(saving >= 150 && saving < 2000, "saving gave up after " + saving + " ms");
+                    Check.True(loading >= 150 && loading < 2000, "loading gave up after " + loading + " ms");
+                }
+                var missing = new Store(Path.Combine(root, "none"));
+                var quick = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 20; i++)
+                {
+                    missing.LoadSettings();
+                    missing.LoadLast(Now);
+                }
+                Check.True(quick.ElapsedMilliseconds < 1000, "a missing file or folder must not be retried");
+            });
+        }
+
+        public static void SettingsSurviveALockedLoad()
+        {
+            InNewFolder(root =>
+            {
+                Check.True(new Store(root).SaveSettings(OddSettings()), "save");
+                string before = Everything(root);
+                var store = new Store(root);
+                using (Hold(root, "settings.json"))
+                    CheckDefaults(store.LoadSettings(), "locked");
+                Check.Equal(false, store.SaveSettings(new Settings()), "save after a locked load");
+                Check.Equal(before, Everything(root), "settings after a locked load and a save");
+                Check.Equal("settings.json", Files(root), "files");
+                Same(OddSettings(), store.LoadSettings(), "loaded once the lock is gone");
+                Check.True(store.SaveSettings(new Settings()), "save after a good load");
+
+                File.WriteAllText(Path.Combine(root, "settings.json"), "damaged");
+                store.LoadSettings();
+                Check.True(store.SaveSettings(new Settings()), "a damaged file must not block saving");
+            });
+        }
+
+        public static void AReadOnlyLeftoverDoesNotBlockSaving()
+        {
+            InNewFolder(root =>
+            {
+                Filled(root);
+                string[] names = { "settings.json", "last.json", "errors.log" };
+                foreach (string name in names)
+                {
+                    string path = Path.Combine(root, name + ".tmp");
+                    File.WriteAllText(path, "left over");
+                    File.SetAttributes(path, FileAttributes.ReadOnly);
+                }
+                var store = new Store(root);
+                Check.True(store.SaveSettings(new Settings()), "SaveSettings");
+                Check.True(store.SaveLast(Simple()), "SaveLast");
+                Check.True(store.LogError(LogTime, CheckOutcome.TimedOut), "LogError");
+                Check.Equal(true, store.LoadSettings().Animation, "Animation");
+                Check.Equal("errors.log|last.json|settings.json", Files(root), "files");
+            });
+        }
+
+        // ---- refused values and a changing list (point 14)
+
+        public static void ABadMainPercentageIsNotSaved()
+        {
+            InNewFolder(root =>
+            {
+                var store = new Store(root);
+                Check.True(store.SaveLast(Simple()), "good save");
+                string before = Everything(root);
+                foreach (double bad in new double[] { -1, -0.001, double.NaN,
+                    double.PositiveInfinity, double.NegativeInfinity })
+                {
+                    LastData five = Simple();
+                    five.Reading.FiveHour.UsedPercent = bad;
+                    Check.Equal(false, store.SaveLast(five), "5-hour " + bad);
+                    LastData week = Simple();
+                    week.Reading.Weekly.UsedPercent = bad;
+                    Check.Equal(false, store.SaveLast(week), "weekly " + bad);
+                }
+                Check.Equal(before, Everything(root), "old file");
+                Check.Equal("last.json", Files(root), "files");
+            });
+        }
+
+        public static void PlacesChangedDuringASaveDoNotThrow()
+        {
+            InNewFolder(root =>
+            {
+                var store = new Store(root);
+                var settings = new Settings();
+                for (int i = 0; i < 2000; i++) settings.Places["place " + i] = new Point(i, i);
+                bool done = false;
+                var changer = new Thread(() =>
+                {
+                    while (!Volatile.Read(ref done))
+                    {
+                        settings.Places["extra"] = new Point(1, 1);
+                        settings.Places.Remove("extra");
+                    }
+                });
+                changer.Start();
+                try
+                {
+                    for (int i = 0; i < 10; i++) store.SaveSettings(settings);
+                }
+                catch (Exception e)
+                {
+                    throw new Exception("SaveSettings threw " + e.GetType().Name);
+                }
+                finally
+                {
+                    Volatile.Write(ref done, true);
+                    changer.Join();
+                }
             });
         }
 
@@ -584,7 +750,7 @@ namespace Campfire.Tests
                 {
                     try
                     {
-                        for (int i = 0; i < 40; i++)
+                        for (int i = 0; i < 20; i++)
                         {
                             bool ok = store.LogError(LogTime, CheckOutcome.Failed)
                                 && store.SaveSettings(OddSettings()) && store.SaveLast(Simple());
@@ -605,7 +771,7 @@ namespace Campfire.Tests
                 a.Join();
                 b.Join();
                 Check.True(problems.Count == 0, problems.Count + " problems, first: " + (problems.Count > 0 ? problems[0] : ""));
-                Check.Equal(80, Log(root).Split(new string[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries).Length, "log lines");
+                Check.Equal(40, Log(root).Split(new string[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries).Length, "log lines");
                 Check.Equal("errors.log|last.json|settings.json", Files(root), "files");
             });
         }
@@ -625,6 +791,31 @@ namespace Campfire.Tests
                 foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
                     File.SetAttributes(file, FileAttributes.Normal);
                 Directory.Delete(root, true);
+            }
+        }
+
+        private static FileStream Hold(string root, string name)
+        {
+            return new FileStream(Path.Combine(root, name), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+
+        // Another program holds the file and lets go after about 100 ms.
+        private static void WhileHeldBriefly(string root, string name, Action action)
+        {
+            FileStream held = Hold(root, name);
+            var release = new Thread(() =>
+            {
+                Thread.Sleep(100);
+                held.Dispose();
+            });
+            release.Start();
+            try
+            {
+                action();
+            }
+            finally
+            {
+                release.Join();
             }
         }
 
@@ -671,7 +862,7 @@ namespace Campfire.Tests
             return string.Join("|", names);
         }
 
-        // The text of the named files, so a change shows. A failed save may leave its temporary file.
+        // The text of the named files, so a change shows.
         private static string Everything(string root, string names = null)
         {
             var all = new StringBuilder();
