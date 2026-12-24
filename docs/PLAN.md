@@ -21,7 +21,7 @@ Tell the orchestrator if any of these is wrong. They are easy to change.
 - **Part percentages.** Claude may report tenths. The number left rounds down, but shows 1% until the limit is really used up, so it never looks better than it is and never says 0% early.
 - **Widget folder.** `%USERPROFILE%\ClaudeCampfire`. This avoids the private copies the Claude desktop app keeps for new folders in `%LOCALAPPDATA%` (§14, Traps).
 - **After a free reset,** the forecast waits again (1 hour or 24 hours) before it speaks.
-- **Message order.** The four situations missing from the bottom-line list come first, because they mean there is no live number: Claude Code missing or too old, report changed, sign-in ended, reset due.
+- **Message order.** The four situations missing from the bottom-line list come first, because they mean there is no live number: Claude Code missing or too old, report changed, sign-in ended, reset due. This also holds while offline: after a reset time has passed, it says "Reset due, checking", not "No internet" (the owner's choice, 24 December 2026).
 - **No 5-hour window.** 100%, a full fire, an hourglass with no time beside it. "Starts with your next message" is added to the hover text.
 - **Test 3b's result** is saved in the log as "started a window" or "did not", with no numbers.
 - **Taskbar ring** uses Windows Forms' tray icon, which Windows includes.
@@ -345,8 +345,8 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | Step | Status |
 |---|---|
 | 1. Project setup | Accepted, in `main` |
-| 2. Rules without a screen: F01 to F05 | F01 to F05 accepted, whole step tested. Waiting for the owner's yes to go into `main` |
-| 3. Campfire with sample numbers: F06 to F09 | F06 accepted. F08 built and joined on branch f08-review (217 tests pass), waiting for its three reviewers. F07 and F09 waiting. Paused on 23 December 2026 at 87% of the 5-hour limit |
+| 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
+| 3. Campfire with sample numbers: F06 to F09 | F06 accepted. F08 built and joined on branch f08-review (217 tests pass), in review. F22 forest being planned. F07 and F09 waiting |
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
@@ -376,7 +376,7 @@ Splitting code from tests lets two developers work on one feature without sharin
 3. **Review.** The reviewers read the changes and run the tests. Each problem needs the file, the line and a way to make it happen.
 4. **Fix.** The lead drops false alarms and sends the rest back to the same developers. After two failed rounds, stop and ask the owner.
 5. **Final say.** The orchestrator reads the changes, runs the tests, compares with the spec, design and privacy rules, then accepts or refuses. Nobody else's "looks good" is proof.
-6. **Owner's yes.** After the whole step, the orchestrator tests the complete flows and shows the result. The step goes into `main` only after the owner says yes.
+6. **Owner's yes.** After the whole step, the orchestrator tests the complete flows and shows the result. The step goes into `main` only after the owner says yes, and always through a GitHub pull request (the owner's rule from 24 December 2026).
 
 ### Limits
 
