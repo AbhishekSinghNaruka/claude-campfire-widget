@@ -300,6 +300,7 @@ How F10 to F13 behave:
 - **F12, when test 3b failed:** automatic checks stop while no 5-hour window runs, but a click still checks. Otherwise the widget could never notice that Claude is in use again.
 - **F11, too old:** the version number of the file `claude.exe` is below 2.1.318. It is read without starting the program.
 - **F11, its own processes:** each one runs in a Windows job that ends with the widget, so only processes the widget started can be stopped, together with anything they started. Their output is never logged. The sign-in is different: only Claude Code itself is in its job, because the browser it opens belongs to the owner and must never be closed.
+- **F11, environment:** `NODE_OPTIONS`, `BUN_OPTIONS` and `NODE_TLS_REJECT_UNAUTHORIZED` are removed too, because they could load foreign code into Claude Code or switch off its certificate checks. The owner's proxy settings stay.
 
 - **F13, test 3b** uses the ordinary checks. Two in a row without a window: a check doesn't start one. A new window with exactly 0 used, twice: it does. Twice, because the owner may just have started using Claude.
 - **F13, when a check does start one:** after the window ends, the screen says 100% and "Starts with your next message", and it still fades after 20 minutes, so an old number never looks live.
