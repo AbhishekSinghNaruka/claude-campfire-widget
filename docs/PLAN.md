@@ -103,7 +103,7 @@ Rules for all of them:
 |---|---|---|
 | Goal | Keep position, look, last reading and a small error log | Start Claude Code exactly as §14 says, and return its report |
 | Spec | §7 rule 6 | §6, §7 rules 1, 3 and 4, §14 |
-| Owns | `src/Core/Store.cs` | `src/Core/ClaudeRunner.cs`, `tests/FakeClaude/` |
+| Owns | `src/Core/Store.cs` | `src/Core/ClaudeRunner.cs`, `tests/FakeClaude/`; the ended sign-in in `src/Core/ReportReader.cs` |
 | Needs | F01 | F01, F02 |
 | Tests | Save and load; damaged file; missing folder; the log can't hold a number, name or email and stays small | With a stand-in program: exact command, settings removed and added, 30-second stop of only that process, missing program, old version, sign-in command |
 | Done | Nothing is written anywhere else | A real check works, and other Claude Code processes are untouched |
@@ -254,8 +254,8 @@ Rules for these types:
 | `CampfireView.Show(ScreenModel model)` | F06 |
 | `new CampfireMotion()`, `Start(CampfireView view)`, `Stop()` | F07 |
 | `WidgetWindow(FrameworkElement picture, Rect signInArea)`, `Show(ScreenModel model)`; events `Clicked`, `Moved`, `MenuRequested`, `SignInRequested` | F08 |
-| `Store.LoadSettings()`, `SaveSettings(...)`, `LoadLast()`, `SaveLast(...)`, `LogError(DateTime, CheckOutcome)` | F10 |
-| `CheckResult ClaudeRunner.Check()`, `void ClaudeRunner.StartSignIn()` | F11 |
+| `new Store(string folder)`, `Store.DefaultFolder`, `Settings LoadSettings()`, `bool SaveSettings(Settings)`, `LastData LoadLast(DateTime nowUtc)`, `bool SaveLast(LastData)`, `bool LogError(DateTime nowUtc, CheckOutcome outcome)`, `bool LogWindowTest(DateTime nowUtc, bool started)` | F10 |
+| `new ClaudeRunner()`, `CheckResult Check()`, `void StartSignIn()`, event `SignInFinished`, `Dispose()` | F11 |
 | `DateTime? CheckTiming.Next(TimingState state, DateTime nowUtc)`; null means don't check | F12 |
 | `TrayRing.Show(ScreenModel model)` | F14 |
 | `Point PositionMemory.Place(Settings settings, IList<ScreenArea> screens, Size widget)` | F15 |
@@ -291,6 +291,14 @@ How F06 to F08 share the screen:
 - **F08's `Show`** uses only `State` (is the Sign in area a button?) and `HoverText`. The app gives the same model to the picture and to the window.
 - **F08, extras for the app:** `Position`, `Scale`, `AlwaysOnTop`, `MoveToStart()`, `Handle`, and the events `ScreensChanged` (F15) and `Closed`, raised when something other than the app closes the window: the app then quits.
 - **Checks that disturb the owner** (Win + D, moving other windows, changing the scaling or unplugging a screen) are never done by agents. The orchestrator collects them and asks the owner.
+
+How F10 to F13 behave:
+
+- **F10, what is saved:** `settings.json`, `last.json` and `errors.log`, only in the widget folder. `LastData` holds the last good `Reading` and the two `ForecastMemory` values. A damaged file counts as missing, and saving never throws. `LoadLast` returns null for a reading from the future, because a changed clock must not make old numbers look live.
+- **F10, the log** takes only a time and an outcome or the answer of test 3b, never free text, so nothing private can get in. It keeps the newest 500 lines at most.
+- **F11, no sign-in** (seen on 24 December 2026 with an empty profile): exit code 0, an `assistant` line with `local_command_run.command` = `usage` but no `usage_report`, and a `result` line without `credential_expires_at`. Both missing means `SignInEnded`. Only one missing means `ReportChanged`. A report from a sign-in that ran out by itself has not been seen yet.
+- **F11, too old:** the version number of the file `claude.exe` is below 2.1.318. It is read without starting the program.
+- **F11, its own processes:** each one runs in a Windows job that ends with the widget, so only processes the widget started can be stopped, together with anything they started. Their output is never logged.
 
 A worker who needs a change here asks the orchestrator, who changes this section first.
 
@@ -363,7 +371,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
-| 4. Real numbers: F10 to F13 | Waiting |
+| 4. Real numbers: F10 to F13 | F10 and F11 building. F12 and F13 waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
 
