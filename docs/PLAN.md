@@ -1,6 +1,6 @@
 # Claude Campfire: plan
 
-**Status: approved by the owner on 23 December 2026.** Step 2 starts once the owner has chosen the agent workflow. No widget code is written yet.
+**Status: approved by the owner on 23 December 2026.** The agent workflow in section 10 was approved the same day. Step 2 is being built.
 
 [SPEC.md](SPEC.md) decides what the widget does and [campfire.html](campfire.html) decides how it looks. This file splits the work into features, and records their status: waiting, building, in review, accepted. "§" means a section of the spec.
 
@@ -21,7 +21,7 @@ Tell the orchestrator if any of these is wrong. They are easy to change.
 - **Part percentages.** Claude may report tenths. The number left rounds down, but shows 1% until the limit is really used up, so it never looks better than it is and never says 0% early.
 - **Widget folder.** `%USERPROFILE%\ClaudeCampfire`. This avoids the private copies the Claude desktop app keeps for new folders in `%LOCALAPPDATA%` (§14, Traps).
 - **After a free reset,** the forecast waits again (1 hour or 24 hours) before it speaks.
-- **Message order.** The four situations missing from the bottom-line list come first, because they mean there is no live number: Claude Code missing or too old, report changed, sign-in ended, reset due.
+- **Message order.** The four situations missing from the bottom-line list come first, because they mean there is no live number: Claude Code missing or too old, report changed, sign-in ended, reset due. This also holds while offline: after a reset time has passed, it says "Reset due, checking", not "No internet" (the owner's choice, 24 December 2026).
 - **No 5-hour window.** 100%, a full fire, an hourglass with no time beside it. "Starts with your next message" is added to the hover text.
 - **Test 3b's result** is saved in the log as "started a window" or "did not", with no numbers.
 - **Taskbar ring** uses Windows Forms' tray icon, which Windows includes.
@@ -34,6 +34,7 @@ Rules for all of them:
 
 - A feature owns its files. Nobody else changes them while it is being built.
 - Tests go in the feature's own file, `tests/F##…Tests.cs`. The test program finds them by itself.
+- Until F09 adds the program's start (`src/App.cs`), "`build.ps1` passes" means that all of `src` compiles and the only error is the missing `Campfire.Program` (CS1555).
 - "Done" always includes: `build.ps1` and `test.ps1` pass, the privacy rules hold, the orchestrator has read the changes, and the result matches the spec and the design. The table lists what comes on top.
 
 ### Step 2: rules without a screen
@@ -151,17 +152,17 @@ Rules for all of them:
 
 ## 4. Order
 
-One worker at a time, except where "together" is written. Those pairs share no files, and only one of the two opens a window.
+Features listed "together" share no files and don't need each other. Section 10 says who works on each one. Only one agent at a time may open the widget on the screen.
 
 | Step | Branch | Order | Suggested model |
 |---|---|---|---|
-| 2 | `step-2-rules` | F01, then F02 + F03 together, then F04, then F05 | Smaller for F01 and F03 |
+| 2 | `step-2-rules` | F01, then F02 + F03 + F04 together, then F05 | Smaller for F01 and F03 |
 | 3 | `step-3-campfire` | F06 + F08 together, then F07, then F09. **Stop** | Stronger for F06 to F08 |
-| 4 | `step-4-real-numbers` | F10 + F11 together, then F12, then F13 | Smaller for F10 and F12 |
-| 5 | `step-5-windows` | F14 + F15 together, then F16, then F17. **Stop.** F18, F19 | Smaller for F14, F15 and F18 |
+| 4 | `step-4-real-numbers` | F10 + F11 + F12 together, then F13 | Smaller for F10 and F12 |
+| 5 | `step-5-windows` | F14 + F15 + F16 together, then F17. **Stop.** F18, F19 | Smaller for F14, F15 and F18 |
 | 6 | `step-6-full-day` | F20, the full day, F21 | Smaller for both |
 
-Each feature uses its own branch, such as `f02-report-reader`, in a worktree under `.worktrees/`. Usage is checked before every worker starts, and work stops at 80% of either limit.
+Each developer uses its own branch, such as `f02-code` and `f02-tests`, in a worktree under `.worktrees/`. Usage limits are in section 10.
 
 ## 5. Shared parts
 
@@ -184,12 +185,12 @@ public sealed class Reading
     public DateTime TakenAtUtc;
     public Limit FiveHour;                // null: no 5-hour window in the report
     public Limit Weekly;
-    public List<Limit> ModelWeekly;       // hover text only
+    public List<Limit> ModelWeekly = new List<Limit>();   // hover text only
     public DateTime? SignInEndsUtc;
 }
 public sealed class CheckResult
 {
-    public CheckOutcome Outcome;
+    public CheckOutcome Outcome = CheckOutcome.Failed;
     public Reading Reading;               // null unless Outcome is Ok
 }
 public sealed class ForecastMemory        // where the average pace starts
@@ -203,36 +204,42 @@ public sealed class LimitView
 {
     public int Left;
     public Tone Tone;
-    public string ResetText;              // "4h", "6d" or ""
+    public string ResetText = "";         // "4h", "6d" or ""
     public bool ResetBright;
 }
 public sealed class ScreenModel           // everything the campfire, window and ring draw
 {
-    public ScreenState State;
+    public ScreenState State = ScreenState.Error;
     public Stage Stage;
     public int Logs;                      // 0 to 7
     public LimitView FiveHour;
     public LimitView Weekly;
     public string PlateText;              // replaces the numbers when not null
-    public string Message;                // the bottom line
-    public string HoverText;
+    public string Message = "";           // the bottom line
+    public string HoverText = "";
     public int RingLeft;
     public Tone RingTone;
 }
 public sealed class Settings
 {
-    public Dictionary<string, Point> Places;   // one for each set of screens
-    public bool Animation;
+    public Dictionary<string, Point> Places = new Dictionary<string, Point>();   // one for each set of screens
+    public bool Animation = true;
     public bool AlwaysOnTop;
     public bool? CheckStartsWindow;            // test 3b: null until settled
 }
 ```
 
+Rules for these types:
+
+- They hold data only: public fields, no logic. The defaults above are part of the agreement, so a forgotten value shows as an error and never as a live number.
+- `Point` and `Size` are the WPF ones, from `System.Windows`.
+- F01 doesn't write `TimingState` or `ScreenArea`. F12 defines the first in `CheckTiming.cs`, and F15 the second in `PositionMemory.cs`.
+
 | Function | Written in |
 |---|---|
 | `CheckResult ReportReader.Read(string output, DateTime nowUtc)` | F02 |
-| `int LookRules.Left(double used)`, `Stage StageFor(int fiveHourLeft, int weekLeft)`, `int Logs(int weekLeft)`, `Tone ToneFor(int left)`, `string HoursText(...)`, `string DaysText(...)` | F03 |
-| `ForecastMemory Forecast.Update(ForecastMemory old, Limit now, DateTime nowUtc, TimeSpan window)`, `DateTime? Forecast.RunsOutUtc(...)` | F04 |
+| `int LookRules.Left(double usedPercent)`, `Stage StageFor(int fiveHourLeft, int weekLeft)`, `int Logs(int weekLeft)`, `Tone ToneFor(int left)`, `int RingLeft(int fiveHourLeft, int weekLeft)`, `string HoursText(DateTime? resetsAtUtc, DateTime nowUtc)`, `string DaysText(DateTime? resetsAtUtc, DateTime nowUtc)` | F03 |
+| `ForecastMemory Forecast.Update(ForecastMemory old, Limit now, DateTime nowUtc, TimeSpan window)`, `DateTime? RunsOutUtc(ForecastMemory memory, Limit now, DateTime nowUtc, TimeSpan window)`, `DateTime Round(DateTime localTime, TimeSpan step)` | F04 |
 | `ScreenModel ScreenRules.Build(CheckResult last, Reading lastGood, ForecastMemory five, ForecastMemory week, DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)` | F05 |
 | `CampfireView.Show(ScreenModel model)` | F06 |
 | `CampfireMotion.Start(CampfireView view)`, `Stop()` | F07 |
@@ -243,6 +250,25 @@ public sealed class Settings
 | `TrayRing.Show(ScreenModel model)` | F14 |
 | `Point PositionMemory.Place(Settings settings, IList<ScreenArea> screens, Size widget)` | F15 |
 | `bool MotionPauses.ShouldMove` and event `Changed` | F16 |
+
+How F02 to F05 behave where the spec leaves room (their classes are `public static`):
+
+- **F02, which result:** both limits read: `Ok`. `rate_limits` or `limits` null, or `limits` empty: `NoLimits`, or `SignInEnded` if the report also gives a sign-in end date that has passed. No output at all, or the report says `is_error`: `Failed`. Anything else that can't be read, including a list without `weekly_all`: `ReportChanged`. F11 adds the real signal for an ended sign-in once it has seen one.
+- **F02, no 5-hour window:** no `session` entry leaves `FiveHour` null, but only when every other entry is `weekly_all` or has `group: "weekly"`. Any other entry could be the 5-hour limit under a new name, and must not look like 100% left, so that is `ReportChanged`. When `session` is there, unknown entries are ignored. An empty or null `resets_at` keeps the limit with `ResetsAtUtc` null. A missing or non-numeric `percent` is `ReportChanged`, never 0.
+- **F02, what counts as changed:** a percentage that is missing, negative, not a number or infinite; a `resets_at` that is missing, unreadable, or outside the years 2000 to 2099; the same main limit listed twice; an entry without a `kind`.
+- **F02, limits for one model:** shown only on hover, so one that can't be read is left out and the rest still counts. The one exception is a number too large for Windows to hold: the whole line is then skipped.
+- **F02, lines and dates:** the last usage line and the last result line win. The sign-in end date may be a time with an offset, or Unix seconds or milliseconds. Anything else is null.
+- **F03, numbers:** results stay between 0 and 100. Calculation noise up to 0.000000001 is ignored before rounding down. A value that is not a number throws `ArgumentException`.
+- **F03, hourglass text:** "" when there is no reset time or it has already passed.
+- **F04, pace:** the average starts at the reset time minus the window, with 0 used. After an early fall of 5 points or more it starts at that moment, with what was used then. `RunsOutUtc` returns null while it must stay silent (1 hour for the 5-hour limit, 24 hours for the week, counted from that start), when nothing is being used, when the limit is already used up, and when it would last until the reset. `Update` returns new data and doesn't change `old`, which is null on the first check.
+- **F04, rounding:** `Round` works on local time, because India is half an hour off UTC and rounding UTC to the hour would show 1:30. The caller converts first.
+- **F04, same window:** reset times within 5 minutes of each other are the same window. An early fall of 5 points counts as a free reset even if the reset time moved too. The fall is measured from the latest value. `Update` returns null when no window is running.
+- **F04, limits of the forecast:** it speaks from exactly 1 hour or 24 hours. Running out exactly at the reset counts as lasting. `Round` goes to the nearest step, and a tie goes up.
+- **F05, screens without numbers:** Claude Code missing or too old, a changed report, an ended sign-in, and a first check that hasn't worked yet. The mascot sleeps, the logs and ring are empty, and old numbers stay hidden.
+- **F05, numbers:** a missing 5-hour limit, or one with 0 used and no reset time, means no window is running: 100% left and "Starts with your next message". Any other limit without a reset time shows its own percentage. The hourglass never shows more than 5h or 7d.
+- **F05, faded:** when the last good check is over 20 minutes old, or a reset time has passed. The plate then shows "From 4:51 PM" or "Reset due, checking" in place of the percentages, which stay in the hover text. F14 must check `State`, because `RingLeft` keeps its last value.
+- **F05, forecast:** counted from `Reading.TakenAtUtc`. The time shown is always after now and before the reset. If rounding makes that impossible, the message gives the percentage left instead.
+- **F05, order when both limits apply:** the one with less left is named, and a tie goes to the 5-hour limit.
 
 A worker who needs a change here asks the orchestrator, who changes this section first.
 
@@ -305,15 +331,49 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | Staying visible after Win + D while other windows can cover it has no official Windows setting | F08 proves this first, before the rest of the window |
 | See-through windows are drawn by the processor, which may break the 2% target | F07 measures early and lowers the frame rate or simplifies the motion |
 | A program of this kind can use close to 60 MB | Measured in F09 already, not left until step 6 |
-| Building uses the same Claude limits the widget shows | Usage check before every worker, stop at 80% |
+| Building uses the same Claude limits the widget shows | Usage check before every group of agents, one team from 80%, stop at 90% |
 
 ## 9. Status
 
 | Step | Status |
 |---|---|
 | 1. Project setup | Accepted, in `main` |
-| 2. Rules without a screen: F01 to F05 | Waiting |
+| 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
 | 3. Campfire with sample numbers: F06 to F09 | Waiting |
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
+
+## 10. Agent workflow
+
+The owner's limits, set on 23 December 2026: up to 10 agents at once across all roles, and work stops at 90% of either usage limit. These replace the earlier limits of two agents and 80%.
+
+### Who does what
+
+| Role | How many | What it does | What it can't do |
+|---|---|---|---|
+| Main orchestrator (the local thread) | 1 | Starts every agent, checks usage, reads every change, runs the tests, has the final say, merges | Write feature code |
+| Feature lead | 1 for each feature | Turns the plan into two exact briefs, then judges the reviewers' findings and gives a verdict | Write code, start agents, merge |
+| Code developer | 1 for each feature | Writes the feature's files in `src/` | Touch the tests or any other file, start agents, merge |
+| Test developer | 1 for each feature | Writes the feature's tests and made-up samples from the spec and section 5, without seeing the code | Touch `src/`, start agents, merge |
+| Reviewer | 2 for each feature, 3 for F08, F10, F11, F13, F18 and F19 | One checks correctness, spec and design. One checks privacy. The third checks Windows behaviour. Each starts fresh and tries to prove the work wrong | Change files |
+
+Splitting code from tests lets two developers work on one feature without sharing a file. It also means the tests check the spec, not the code.
+
+**Leads don't start agents.** The rule that workers don't start their own agents still stands. The lead writes the briefs and the main orchestrator starts the agents, so one place counts them, checks usage and can stop everything.
+
+### One feature, from start to finish
+
+1. **Brief.** Usage check, then the lead writes a brief for each developer: goal, spec sections, files, shared parts, tests, what done means, privacy rules.
+2. **Build.** The two developers work side by side, each in its own branch and worktree. The orchestrator joins both and runs the tests.
+3. **Review.** The reviewers read the changes and run the tests. Each problem needs the file, the line and a way to make it happen.
+4. **Fix.** The lead drops false alarms and sends the rest back to the same developers. After two failed rounds, stop and ask the owner.
+5. **Final say.** The orchestrator reads the changes, runs the tests, compares with the spec, design and privacy rules, then accepts or refuses. Nobody else's "looks good" is proof.
+6. **Owner's yes.** After the whole step, the orchestrator tests the complete flows and shows the result. The step goes into `main` only after the owner says yes, and always through a GitHub pull request (the owner's rule from 24 December 2026).
+
+### Limits
+
+- Section 4 lists the features that run together: at most three teams, and at most 8 agents working at once.
+- Usage is checked before every group of agents. From 80%, only one team runs at a time, so that running agents don't carry usage past 90%. At 90%, nothing new starts, the current review is finished, and the state is saved here.
+- Only one agent at a time may open the widget on the screen.
+- The whole plan is 111 agent runs before any fixes: 21 leads, 42 developers and 48 reviewers. Nobody knows yet what one team costs, so usage is recorded before and after F01 and reported to the owner.

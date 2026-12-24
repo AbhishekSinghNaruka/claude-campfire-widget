@@ -28,5 +28,5 @@ If a feature needs one of these broken, stop and ask the owner.
 ## Git
 
 - Each feature has its own branch and worktree, and changes only the files it owns in `docs/PLAN.md`.
-- A step goes into `main` only after the owner says yes.
+- A step goes into `main` only after the owner says yes, and only through a GitHub pull request. Never push to `main` directly.
 - Never commit the `.claude-campfire` folder, account details, real usage reports, logs or build output.
