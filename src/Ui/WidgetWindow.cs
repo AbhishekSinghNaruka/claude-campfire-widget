@@ -43,6 +43,7 @@ namespace Campfire
 
         // The mouse
         private bool pressed, dragging, rightPressed;
+        private bool pressedSignIn;                    // the press was on the Sign in button
         private Point pressedAt;                       // pixels
         private Point grabbed;                         // units from the picture's corner
         private double pressScale;
@@ -442,6 +443,7 @@ namespace Campfire
             pressedAt = place;
             pressScale = scale;
             grabbed = ToUnits(place);
+            pressedSignIn = state == ScreenState.SignIn && signInArea.Contains(grabbed);
             Native.SetCapture(handle);
             BlockHover();
         }
@@ -487,7 +489,7 @@ namespace Campfire
             }
             else if (released)
             {
-                Raise(state == ScreenState.SignIn && signInArea.Contains(grabbed) ? SignInRequested : Clicked);
+                Raise(pressedSignIn && state == ScreenState.SignIn ? SignInRequested : Clicked);
             }
         }
 
@@ -518,6 +520,7 @@ namespace Campfire
         private void OnLeave()
         {
             pointerOnPicture = false;
+            rightPressed = false;
             hoverDelay.Stop();
             hoverDue = false;
             if (!pressed) hoverBlocked = false;
