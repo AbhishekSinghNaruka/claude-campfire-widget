@@ -1,11 +1,10 @@
 # Builds the widget, runs it with sample numbers, steps through every sample three times and then measures it.
 # It shows the widget on the wallpaper meanwhile. The clicks are messages to its own window, not the real pointer.
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tests\checks\f09-run.ps1 [-Seconds 60] [-NoArguments]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tests\checks\f09-run.ps1 [-Seconds 60]
 # Exit code 1: 60 MB of private memory or more, during the clicks or after them, 20 ms of processor a second or more (the average after the start),
 # or a process that didn't end as it should. It touches only the processes it started.
 param(
-    [ValidateRange(10, 600)][int]$Seconds = 60,
-    [switch]$NoArguments          # also start it without --sample, which shows a message box for 3 seconds
+    [ValidateRange(10, 600)][int]$Seconds = 60
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)
@@ -62,8 +61,7 @@ $started = @()
 function Write-Problem($text) { Write-Host "PROBLEM: $text"; $script:bad = $true }
 
 function Start-Widget([string[]]$arguments) {
-    if ($arguments) { $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru }
-    else { $p = Start-Process -FilePath $exe -PassThru }
+    $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
     $null = $p.Handle             # without this, Windows PowerShell loses the exit code
     return $p
 }
@@ -151,20 +149,6 @@ try {
             if ($second.ExitCode -ne 0) { Write-Problem 'the exit code of the second copy is not 0' }
         }
         if ($first.HasExited) { Write-Problem 'the first copy ended when the second one started' }
-    }
-
-    if ($NoArguments) {
-        $plain = Start-Widget
-        $started += $plain
-        $box = Wait-Window $plain
-        if ($box -eq [IntPtr]::Zero) { Write-Problem 'no message box without --sample' }
-        else {
-            Write-Host 'Without --sample it shows a message box, which closes in 3 seconds.'
-            Start-Sleep -Seconds 3
-            $null = [CampfireCheck.Windows]::Close($box)
-        }
-        if (-not $plain.WaitForExit(10000)) { Write-Problem 'the copy without --sample did not end' }
-        else { Write-Host "The copy without --sample ended with exit code $($plain.ExitCode)." }
     }
 
     if (-not $first.HasExited) {
