@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","tools":[]}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Made-up text."}]},"local_command_run":{"command":"usage","args":""}}
+{"type":"result","subtype":"success","is_error":false,"result":"Made-up text."}
