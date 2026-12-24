@@ -59,7 +59,7 @@ svg text{font-family:"Segoe UI Variable Text","Segoe UI",sans-serif}
 <body>
 <main>
 <h1>Campfire: four expressions</h1>
-<p>The fire is your 5-hour limit and the logs are your week, as before. The hourglass under each percentage shows the time until that limit resets.</p>
+<p>The fire is your 5-hour limit and the logs are your week, as before. The hourglass under each percentage shows the time until that limit resets. The campfire stands in a forest clearing. On this page, Bright shows the day, and Dusk and Dark show the night with its moon and stars.</p>
 <div class="four" id="four"></div>
 
 <h2>Drag through it</h2>
@@ -106,7 +106,26 @@ function mascot(st){
 }
 /* hourglass on a 10 x 10 grid: time left until the reset */
 const GLASS='<path d="M2 1h6M2 9h6M2.900 1v1.500L5 5l2.100-2.500V1M2.900 9V7.500L5 5l2.100 2.500V9"/><path d="M3.700 8.600 5 7l1.300 1.600z" fill="currentColor" stroke="none"/>';
-function scene(a,b,h,d){
+/* The ground and sky behind the campfire: a forest clearing, still. Night is decided by the clock, not by the wallpaper.
+   fire is the 5-hour limit left, 0 when the fire is out: the warm light on the ground shrinks with it. */
+const DAY={grass:'#74b553',blade:'#4f8f3f',soil:'#a06f48',trunk:'#7d5436',near:'#4f8f66',far:'#76b088',stone:'#c3c9c6'};
+const NIGHT={grass:'#3f6e46',blade:'#294f38',soil:'#5d432f',trunk:'#433023',near:'#1f3f3c',far:'#2d5350',stone:'#7d8790'};
+const BACK1='M8.83 91q0.2 -3.77 0.64 -5.38q1.6 2.69 1.8 5.38zM18.94 91q0.2 -4.48 -0.94 -6.41q1.6 3.2 1.8 6.41zM27.57 91q0.2 -2.41 -1.12 -3.45q1.6 1.72 1.8 3.45zM45.71 91q0.2 -2.36 0.81 -3.37q1.6 1.68 1.8 3.37zM49.07 91q0.2 -4.62 0.19 -6.6q1.6 3.3 1.8 6.6zM67.88 91q0.2 -3.1 -0.2 -4.43q1.6 2.21 1.8 4.43zM79.06 91q0.2 -3.83 -1.03 -5.47q1.6 2.73 1.8 5.47zM85.91 91q0.2 -2.55 0.92 -3.64q1.6 1.82 1.8 3.64zM104.93 91q0.2 -4.2 0.45 -6q1.6 3 1.8 6zM113.89 91q0.2 -3.96 -0.13 -5.66q1.6 2.83 1.8 5.66zM116.74 91q0.2 -3.31 0.41 -4.73q1.6 2.37 1.8 4.73zM121.36 91q0.2 -2.92 0.44 -4.17q1.6 2.08 1.8 4.17zM127.65 91q0.2 -3.96 0.5 -5.66q1.6 2.83 1.8 5.66zM130.23 91q0.2 -2.62 0.79 -3.74q1.6 1.87 1.8 3.74zM144.67 91q0.2 -2.32 -0.56 -3.32q1.6 1.66 1.8 3.32zM154.58 91q0.2 -2.58 0.45 -3.69q1.6 1.84 1.8 3.69z',BACK2='M2 91q0.2 -3.67 0.93 -5.25q1.6 2.62 1.8 5.25zM14.1 91q0.2 -4.03 -0.38 -5.76q1.6 2.88 1.8 5.76zM21.7 91q0.2 -2.92 -0.01 -4.17q1.6 2.08 1.8 4.17zM31.14 91q0.2 -3.69 -0.06 -5.27q1.6 2.64 1.8 5.27zM35.71 91q0.2 -3.62 -0.96 -5.18q1.6 2.59 1.8 5.18zM38.75 91q0.2 -2.51 -0.1 -3.59q1.6 1.8 1.8 3.59zM52.05 91q0.2 -3.36 -0.79 -4.81q1.6 2.4 1.8 4.81zM59.64 91q0.2 -2.26 -0.79 -3.23q1.6 1.61 1.8 3.23zM64.13 91q0.2 -2.82 0.33 -4.02q1.6 2.01 1.8 4.02zM72.12 91q0.2 -4.06 0.9 -5.8q1.6 2.9 1.8 5.8zM77.02 91q0.2 -4.53 0.25 -6.47q1.6 3.24 1.8 6.47zM91.13 91q0.2 -3.65 -0.06 -5.21q1.6 2.61 1.8 5.21zM93.98 91q0.2 -3.52 -0.21 -5.03q1.6 2.51 1.8 5.03zM98.34 91q0.2 -2.81 0.65 -4.01q1.6 2.01 1.8 4.01zM107.53 91q0.2 -2.81 0.02 -4.02q1.6 2.01 1.8 4.02zM135.09 91q0.2 -3.6 -0.16 -5.14q1.6 2.57 1.8 5.14zM140.24 91q0.2 -2.68 -0.58 -3.82q1.6 1.91 1.8 3.82zM147.35 91q0.2 -3.65 -0.83 -5.22q1.6 2.61 1.8 5.22z';
+const FRONT1='M7.21 113q0.2 -2.16 -0.81 -3.08q1.6 1.54 1.8 3.08zM18.41 113q0.2 -1.74 -0.17 -2.49q1.6 1.24 1.8 2.49zM142.37 113q0.2 -3.27 0.81 -4.68q1.6 2.34 1.8 4.68zM145.19 113q0.2 -3.08 -0.6 -4.4q1.6 2.2 1.8 4.4zM149.03 113q0.2 -1.7 -1.14 -2.43q1.6 1.22 1.8 2.43zM151.43 113q0.2 -2.75 0.01 -3.93q1.6 1.96 1.8 3.93z',FRONT2='M4.53 113q0.2 -2.29 -0.15 -3.26q1.6 1.63 1.8 3.26zM5.8 113q0.2 -2.2 -0.04 -3.14q1.6 1.57 1.8 3.14zM9.59 113q0.2 -1.62 -0.46 -2.32q1.6 1.16 1.8 2.32zM12.08 113q0.2 -2.25 -0.64 -3.22q1.6 1.61 1.8 3.22zM14.27 113q0.2 -1.6 -0.89 -2.29q1.6 1.15 1.8 2.29zM16.01 113q0.2 -3.36 1.1 -4.8q1.6 2.4 1.8 4.8zM140.55 113q0.2 -2.66 -0.4 -3.8q1.6 1.9 1.8 3.8zM143.84 113q0.2 -2.03 -0.45 -2.89q1.6 1.45 1.8 2.89zM147.13 113q0.2 -1.62 -0.4 -2.31q1.6 1.16 1.8 2.31zM154.02 113q0.2 -3.15 0.84 -4.49q1.6 2.25 1.8 4.49z';
+const STARS='M34 22L34.5 23.5L36 24L34.5 24.5L34 26L33.5 24.5L32 24L33.5 23.5zM47 34.6L47.35 35.65L48.4 36L47.35 36.35L47 37.4L46.65 36.35L45.6 36L46.65 35.65zM61 17.2L61.45 18.55L62.8 19L61.45 19.45L61 20.8L60.55 19.45L59.2 19L60.55 18.55zM78 28.4L78.4 29.6L79.6 30L78.4 30.4L78 31.6L77.6 30.4L76.4 30L77.6 29.6zM92 19.8L92.55 21.45L94.2 22L92.55 22.55L92 24.2L91.45 22.55L89.8 22L91.45 21.45zM104 36.6L104.35 37.65L105.4 38L104.35 38.35L104 39.4L103.65 38.35L102.6 38L103.65 37.65zM116 26.4L116.4 27.6L117.6 28L116.4 28.4L116 29.6L115.6 28.4L114.4 28L115.6 27.6z';
+function forest(night,fire){
+  const P=night?NIGHT:DAY,F=fire/100;
+  return `<g>${night?`<path d="${STARS}" fill="#fff6d8"/><circle cx="131" cy="27" r="10.2" fill="#fff3c9" opacity=".12"/><path d="M129.8 21a6 6 0 1 0 6.9 8.1a5.1 5.1 0 0 1 -6.9 -8.1z" fill="#fff0bf"/>`
+    :`<g transform="translate(62 20) scale(0.9)" fill="#fff" opacity="0.95"><circle cx="5" cy="5" r="4"/><circle cx="11" cy="3" r="5"/><circle cx="17" cy="5" r="4"/><rect x="3" y="4.500" width="16" height="4.500" rx="2.250"/></g>`}
+   <path d="M26.500 85h3v6h-3zM110.500 85h3v6h-3zM130.500 85h3v6h-3z" fill="${P.trunk}"/><path d="M28 40l7.15 19h-2.6l5.2 15h-2.6l5.85 13.5H15l5.85 -13.5h-2.6l5.2 -15h-2.6zM112 44l6.6 17.48h-2.4l4.8 13.8h-2.4l5.4 12.42H100l5.4 -12.42h-2.4l4.8 -13.8h-2.4zM132 50l6.05 15.2h-2.2l4.4 12h-2.2l4.95 10.8H121l4.95 -10.8h-2.2l4.4 -12h-2.2z" fill="${P.far}"/>
+   <path d="M10.500 85h3v6h-3zM147.500 85h3v6h-3z" fill="${P.trunk}"/><path d="M12 26l7.15 24.32h-2.6l5.2 19.2h-2.6l5.85 17.28H-1l5.85 -17.28h-2.6l5.2 -19.2h-2.6zM149 30l6.6 22.8h-2.4l4.8 18h-2.4l5.4 16.2H137l5.4 -16.2h-2.4l4.8 -18h-2.4z" fill="${P.near}"/>
+   <path d="${BACK1}" fill="${P.grass}"/><path d="${BACK2}" fill="${P.blade}"/>
+   <path d="M1 98c0-8 34-11 79-11s79 3 79 11c0 12-10 26-24 26H25C11 124 1 110 1 98z" fill="${P.grass}"/><path d="M9 97c0-5 32-7 71-7s71 2 71 7-20 9-71 9S9 102 9 97z" fill="${P.soil}"/>
+   ${night&&F>0?`<radialGradient id="warm"><stop offset="0" stop-color="#ffb14a" stop-opacity=".55"/><stop offset="1" stop-color="#ffb14a" stop-opacity="0"/></radialGradient><ellipse cx="70" cy="95" rx="${28+36*F}" ry="10" fill="url(#warm)" opacity="${Math.min(1,.4+.72*F)}"/>`:''}
+   <g fill="${P.stone}"><ellipse cx="46" cy="96" rx="3.500" ry="2.200"/><ellipse cx="53" cy="98.500" rx="3" ry="2"/><ellipse cx="80" cy="98.500" rx="3" ry="2"/><ellipse cx="87" cy="96.500" rx="3.500" ry="2.200"/></g>
+   <path d="M148 104v-5h3v5z" fill="#f4e6cf"/><path d="M144.500 100c0-7 10-7 10 0z" fill="#d9493c"/><circle cx="148" cy="97.500" r=".9" fill="#fff"/><circle cx="151.500" cy="98" r=".8" fill="#fff"/>
+   <path d="${FRONT1}" fill="${P.grass}"/><path d="${FRONT2}" fill="${P.blade}"/></g>`}
+function scene(a,b,h,d,night=false){
   const st=stageOf(a,b),lit=st<3,f=lit?a:0,k=.42+f/100*.9,n=Math.ceil(b/100*7);
   const logs=[[1,85],[11.600,85],[22.200,85],[32.800,85],[6.300,76],[16.900,76],[27.500,76]].slice(0,n).map(([x,y])=>`<g transform="translate(${x+5} ${y+4})"><circle r="5.300" fill="#8a5a35"/><circle r="3.300" fill="#d9a870"/><circle r="1.200" fill="#8a5a35"/></g>`).join('');
   const fire=lit?`<g transform="translate(66 90) scale(${k})"><g class="b" style="animation:flick .7s infinite"><path d="M0 0C-17 0-18-15-9-25c1 5 4 6 5 3C-6-32-1-40 5-46c-1 9 13 17 12 32C16-4 9 0 0 0z" fill="#f2762e"/><path d="M1 0c-10 0-10-9-4-16 2 4 4 3 4 0 0-5 2-9 4-11 0 6 7 10 6 18C10-3 6 0 1 0z" fill="#ffcb52"/></g>${st<2?[0,1,2].map(i=>`<rect x="${-6+i*6}" y="-36" width="2" height="2" fill="#ffcb52" opacity="0" style="animation:spark 1.800s ${i*.6}s infinite"/>`).join(''):''}</g>`
@@ -117,7 +136,7 @@ function scene(a,b,h,d){
   /* reset row: quiet normally, bright once that limit is used up, because then it is what you want to know */
   const num=(x,l,v,t)=>`<text x="${x}" y="113.500" font-size="11" text-anchor="middle" fill="#bcc8cc">${l} <tspan font-weight="700" fill="${tone(v)}">${v}%</tspan></text>
     <g color="${v<=0?'#fff':'#b4c2c7'}"><g transform="translate(${x-12.500} 117.500) scale(.9)" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round">${GLASS}</g><text x="${x}" y="125.700" font-size="10" font-weight="${v<=0?700:500}" fill="currentColor">${t}</text></g>`;
-  return `<svg width="160" height="120" viewBox="0 12 160 120" role="img" aria-label="${STAGES[st].n}: 5-hour ${a}% left, resets in ${h} hours, weekly ${b}% left, resets in ${d} days">
+  return `<svg width="160" height="120" viewBox="0 12 160 120" role="img" aria-label="${STAGES[st].n}: 5-hour ${a}% left, resets in ${h} hours, weekly ${b}% left, resets in ${d} days">${forest(night,f)}
    <ellipse cx="72" cy="93" rx="${26+f*.42}" ry="${5+f*.04}" fill="#ffb14a" opacity="${lit?.36:.05}" ${lit?'style="animation:glow 1.400s infinite"':''}/>${logs}
    <path d="M50 92l32-6M50 86l32 6" stroke="#6b4527" stroke-width="6" stroke-linecap="round"/>${lit?'':'<circle cx="62" cy="88" r="2.200" fill="#e0572f" style="animation:ember 2.400s infinite"/><circle cx="70" cy="90" r="1.600" fill="#e0572f" style="animation:ember 3s infinite"/>'}
    ${fire}<g transform="translate(97 58) scale(2)" class="px">${mascot(st)}</g>${stick}${zs}
@@ -129,14 +148,14 @@ const STAGES=[
  {n:'High use',r:'1 to 25% left',d:'Wide darting eyes, raised brows, wobbly mouth and sweat. It shivers and holds both hands to the last bit of fire.',v:[15,40,2,3]},
  {n:'Exhausted',r:'Nothing left',d:'Slumped flat with drooping eyes, colour faded, blowing a sleep bubble. The fire is only smoke and embers.',v:[0,25,1,2]}];
 const $=i=>document.getElementById(i),S={a:84,b:67,h:4,d:6,wall:'dusk'};
-$('four').innerHTML=STAGES.map(s=>`<section><div class="stage">${scene(...s.v)}</div><h3>${s.n}: ${s.r[0].toLowerCase()+s.r.slice(1)}</h3><p>${s.d}</p></section>`).join('');
+const drawFour=night=>$('four').innerHTML=STAGES.map(s=>`<section><div class="stage">${scene(...s.v,night)}</div><h3>${s.n}: ${s.r[0].toLowerCase()+s.r.slice(1)}</h3><p>${s.d}</p></section>`).join('');
 const PRE={'Low use':[84,67],'Medium use':[45,67],'High use':[15,67],'Exhausted':[0,67],'Week used up':[70,0]};
 const seg=(id,opts,on,set)=>opts.forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;b.on=()=>on(k);b.onclick=()=>{set(k);draw()};$(id).append(b)});
 seg('pre',Object.keys(PRE),k=>k==='Week used up'?S.b<=0:S.b>0&&STAGES[stageOf(S.a,S.b)].n===k,k=>[S.a,S.b]=PRE[k]);
 seg('wall',['Dusk','Bright','Dark'],k=>S.wall===k.toLowerCase(),k=>S.wall=k.toLowerCase());
 $('ra').oninput=e=>{S.a=+e.target.value;draw()};$('rb').oninput=e=>{S.b=+e.target.value;draw()};$('rh').oninput=e=>{S.h=+e.target.value;draw()};$('rd').oninput=e=>{S.d=+e.target.value;draw()};
-function draw(){document.body.className='wall-'+S.wall;$('ra').value=S.a;$('rb').value=S.b;$('oa').textContent=S.a+'%';$('ob').textContent=S.b+'%';$('rh').value=S.h;$('rd').value=S.d;$('oh').textContent=S.h+(S.h>1?' hours':' hour');$('od').textContent=S.d+(S.d>1?' days':' day');
-  $('big').innerHTML=$('act').innerHTML=scene(S.a,S.b,S.h,S.d);
+function draw(){const night=S.wall!=='bright';document.body.className='wall-'+S.wall;drawFour(night);$('ra').value=S.a;$('rb').value=S.b;$('oa').textContent=S.a+'%';$('ob').textContent=S.b+'%';$('rh').value=S.h;$('rd').value=S.d;$('oh').textContent=S.h+(S.h>1?' hours':' hour');$('od').textContent=S.d+(S.d>1?' days':' day');
+  $('big').innerHTML=$('act').innerHTML=scene(S.a,S.b,S.h,S.d,night);
   $('say').textContent=S.b<=0?'No logs left, so the fire is out even though the 5-hour limit has room. Claude stops in this case too.':STAGES[stageOf(S.a,S.b)].n+'. '+STAGES[stageOf(S.a,S.b)].r+' of the 5-hour limit.';
   document.querySelectorAll('.btns button').forEach(b=>b.setAttribute('aria-pressed',!!b.on()))}
 draw();

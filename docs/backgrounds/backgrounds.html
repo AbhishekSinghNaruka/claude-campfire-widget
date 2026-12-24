@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Campfire widget: backgrounds</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e8edee;color:#14232a;font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:28px;margin:0 0 6px}h3{font-size:19px;margin:0}p{margin:0 0 10px;color:#4b5d65}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+button{font:inherit;font-size:14px;padding:5px 12px;border:1px solid #c5d0d3;background:#fff;color:#14232a;border-radius:7px;cursor:pointer}
+button[aria-pressed=true]{background:#14232a;color:#fff}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:14px;margin-top:14px}
+.stage{height:352px;display:grid;place-items:center;border-radius:12px;overflow:hidden}
+.day{background:#f3f1dc}.night{background:#0d1216}
+.stage svg{display:block;transform:scale(2.5);overflow:visible;filter:drop-shadow(0 1px 1.5px rgb(10 20 25/.45))}
+svg text{font-family:"Segoe UI Variable Text","Segoe UI",sans-serif}
+.px{shape-rendering:crispEdges}
+.a{transform-box:fill-box;transform-origin:50% 50%}.b{transform-box:fill-box;transform-origin:50% 100%}
+@keyframes hop{0%,40%,100%{transform:translateY(0) scaleY(1)}10%{transform:translateY(0) scaleY(.94)}22%{transform:translateY(-5px) scaleY(1.03)}34%{transform:translateY(0) scaleY(.96)}}
+@keyframes breathe{50%{transform:scaleY(.965)}}
+@keyframes snooze{50%{transform:scaleY(.93)}}
+@keyframes shiver{0%,100%{transform:translateX(-.7px)}50%{transform:translateX(.7px)}}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96.500%{transform:scaleY(.12)}}
+@keyframes eyeA{0%,62%{opacity:1}63%,94%{opacity:0}95%,100%{opacity:1}}
+@keyframes eyeB{0%,62%{opacity:0}63%,94%{opacity:1}95%,100%{opacity:0}}
+@keyframes dart{0%,38%{transform:translate(0,0)}42%,64%{transform:translate(1px,0)}68%,84%{transform:translate(0,1px)}88%,100%{transform:translate(0,0)}}
+@keyframes drip{0%{opacity:0;transform:translateY(-1px)}25%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translateY(6px)}}
+@keyframes bubble{0%,100%{transform:scale(.25)}55%{transform:scale(1)}62%{transform:scale(.95)}}
+@keyframes zz{0%{opacity:0;transform:translate(0,3px)}25%{opacity:1}100%{opacity:0;transform:translate(10px,-24px)}}
+@keyframes flick{0%,100%{transform:scale(1,1)}30%{transform:scale(.93,1.07)}65%{transform:scale(1.05,.93)}}
+@keyframes spark{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:0;transform:translate(4px,-22px)}}
+@keyframes smoke{0%{opacity:0;transform:translate(0,0)}25%{opacity:.75}100%{opacity:0;transform:translate(6px,-32px)}}
+@keyframes ember{50%{opacity:.35}}
+@keyframes glow{50%{opacity:.75}}
+@media (prefers-reduced-motion:reduce){svg *{animation-play-state:paused!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Campfire backgrounds</h1>
+<p>Forest clearing is the chosen one. The other four are saved for the "cycle through backgrounds" idea in IDEAS.md. The numbers are made up.</p>
+<div class="row" id="grounds"></div><div class="row" id="moods"></div>
+<h3 id="name" style="margin-top:12px"></h3><p id="about"></p>
+<div class="two"><div class="stage day" id="day"></div><div class="stage night" id="night"></div></div>
+</main>
+<script>
+/* The scene, copied unchanged from docs/campfire.html */
+const O='#d97757',K='#1f1e1d';
+const tone=v=>v<=0?'#ff9288':v<=10?'#ff9288':v<=25?'#ffcb52':'#fff';
+/* 5-hour LEFT decides the stage; an empty week also means exhausted, because Claude stops either way */
+const stageOf=(a,b)=>a<=0||b<=0?3:a<=25?2:a<=60?1:0;
+const R=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}"${f?` fill="${f}"`:''}/>`;
+
+/* mascot on a 28 x 18 pixel grid, drawn at 2x, facing the fire on its left */
+function mascot(st){
+  const warm=(h,y=0)=>R(4,y,2,h,'#f09a72');
+  const legs=[6,10,16,20].map(x=>R(x,14,2,4,O)).join('');
+  if(st===0) return `<g class="b" style="animation:hop 1.5s infinite">${legs}${R(4,0,20,14,O)}${warm(14)}${R(0,5,4,4,O)}${R(24,5,4,4,O)}
+    <g style="animation:eyeA 4s infinite">${R(8,3,3,4,K)}${R(16,3,3,4,K)}${R(8,3,1,1,'#fff')}${R(16,3,1,1,'#fff')}</g>
+    <g style="animation:eyeB 4s infinite" opacity="0" fill="${K}">${R(7,6,1,1)}${R(8,5,1,1)}${R(9,4,1,1)}${R(10,5,1,1)}${R(11,6,1,1)}${R(15,6,1,1)}${R(16,5,1,1)}${R(17,4,1,1)}${R(18,5,1,1)}${R(19,6,1,1)}</g>
+    ${R(6,8,2,1,'#ffb3a3')}${R(19,8,2,1,'#ffb3a3')}${R(11,8,5,1,K)}${R(11,9,5,1,K)}${R(12,10,3,1,'#e4574c')}</g>`;
+  if(st===1) return `<g class="b" style="animation:breathe 3.2s infinite">${legs}${R(4,0,20,14,O)}${warm(14)}${R(0,6,4,4,O)}${R(24,7,4,4,O)}
+    <g class="a" style="animation:blink 4.500s infinite">${R(8,4,3,1,'#bb6446')}${R(16,4,3,1,'#bb6446')}${R(8,5,3,2,K)}${R(16,5,3,2,K)}${R(8,5,1,1,'#fff')}${R(16,5,1,1,'#fff')}</g><g fill="${K}">${R(11,9,1,1)}${R(12,10,3,1)}${R(15,9,1,1)}</g></g>`;
+  if(st===2) return `<g style="animation:shiver .16s linear infinite">${legs}${R(4,0,20,14,O)}${warm(9,5)}${R(-2,4,6,3,O)}${R(-2,9,6,3,O)}${R(24,8,3,4,O)}
+    <g fill="${K}">${R(6,2,2,1)}${R(8,1,3,1)}${R(16,1,3,1)}${R(19,2,2,1)}</g>${R(7,3,4,5,'#fff')}${R(15,3,4,5,'#fff')}<g style="animation:dart 2.600s infinite">${R(7,5,2,2,K)}${R(15,5,2,2,K)}</g>
+    <g fill="${K}">${R(9,11,2,1)}${R(11,10,2,1)}${R(13,11,2,1)}${R(15,10,2,1)}</g></g>
+    <g fill="#a5e6ff"><g style="animation:drip 1.500s infinite">${R(26,-1,1,1)}${R(25,0,3,3)}</g><g style="animation:drip 1.500s .75s infinite" opacity="0">${R(22,-5,1,1)}${R(21.500,-4,2,2)}</g></g>`;
+  const T='#c0705a';
+  return `<g class="b" style="animation:snooze 4s ease-in-out infinite">${R(5,16,4,2,T)}${R(19,16,4,2,T)}${R(3,6,22,10,T)}${R(0,13,3,4,T)}${R(25,13,3,4,T)}
+    <g fill="${K}">${R(6,11,1,1)}${R(7,10,2,1)}${R(9,9,2,1)}${R(15,9,2,1)}${R(17,10,2,1)}${R(19,11,1,1)}</g>${R(8,12,2,1,'#ad6250')}${R(16,12,2,1,'#ad6250')}${R(12,12,2,2,K)}</g>
+    <circle cx="9.800" cy="14.600" r="2.500" fill="#cfeefb" opacity=".75" stroke="#fff" stroke-width=".5" shape-rendering="auto" style="transform-box:fill-box;transform-origin:92% 8%;animation:bubble 4s ease-in-out infinite"/>`;
+}
+/* hourglass on a 10 x 10 grid: time left until the reset */
+const GLASS='<path d="M2 1h6M2 9h6M2.900 1v1.500L5 5l2.100-2.500V1M2.900 9V7.500L5 5l2.100 2.500V9"/><path d="M3.700 8.600 5 7l1.300 1.600z" fill="currentColor" stroke="none"/>';
+function scene(a,b,h,d){
+  const st=stageOf(a,b),lit=st<3,f=lit?a:0,k=.42+f/100*.9,n=Math.ceil(b/100*7);
+  const logs=[[1,85],[11.600,85],[22.200,85],[32.800,85],[6.300,76],[16.900,76],[27.500,76]].slice(0,n).map(([x,y])=>`<g transform="translate(${x+5} ${y+4})"><circle r="5.300" fill="#8a5a35"/><circle r="3.300" fill="#d9a870"/><circle r="1.200" fill="#8a5a35"/></g>`).join('');
+  const fire=lit?`<g transform="translate(66 90) scale(${k})"><g class="b" style="animation:flick .7s infinite"><path d="M0 0C-17 0-18-15-9-25c1 5 4 6 5 3C-6-32-1-40 5-46c-1 9 13 17 12 32C16-4 9 0 0 0z" fill="#f2762e"/><path d="M1 0c-10 0-10-9-4-16 2 4 4 3 4 0 0-5 2-9 4-11 0 6 7 10 6 18C10-3 6 0 1 0z" fill="#ffcb52"/></g>${st<2?[0,1,2].map(i=>`<rect x="${-6+i*6}" y="-36" width="2" height="2" fill="#ffcb52" opacity="0" style="animation:spark 1.800s ${i*.6}s infinite"/>`).join(''):''}</g>`
+    :[0,1,2].map(i=>`<circle cx="${63+i*3}" cy="82" r="${3+i}" fill="#c9d2d4" opacity="0" style="animation:smoke 3.600s ${i*1.1}s infinite"/>`).join('');
+  const stick=st===0?`<g><path d="M99 78L82 61" stroke="#5a3b22" stroke-width="2"/><rect x="77" y="55" width="9" height="7" rx="2" fill="#e8b27a" stroke="#c98a4e" transform="rotate(-42 81 58)"/></g>`
+    :st===1?`<g><path d="M99 80L84 69" stroke="#5a3b22" stroke-width="2"/><rect x="79" y="63" width="9" height="7" rx="2" fill="#fff8ec" stroke="#e3d3bb" transform="rotate(-35 83 66)"/></g>`:'';
+  const zs=st===3?[0,1,2].map(i=>`<text x="138" y="62" font-size="9" font-weight="700" fill="#fff" stroke="#1f2b30" stroke-width="1.800" paint-order="stroke" opacity="0" style="animation:zz 3.900s ${i*1.3}s infinite">z</text>`).join(''):'';
+  /* reset row: quiet normally, bright once that limit is used up, because then it is what you want to know */
+  const num=(x,l,v,t)=>`<text x="${x}" y="113.500" font-size="11" text-anchor="middle" fill="#bcc8cc">${l} <tspan font-weight="700" fill="${tone(v)}">${v}%</tspan></text>
+    <g color="${v<=0?'#fff':'#b4c2c7'}"><g transform="translate(${x-12.500} 117.500) scale(.9)" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round">${GLASS}</g><text x="${x}" y="125.700" font-size="10" font-weight="${v<=0?700:500}" fill="currentColor">${t}</text></g>`;
+  return `<svg width="160" height="120" viewBox="0 12 160 120" role="img" aria-label="${STAGES[st].n}: 5-hour ${a}% left, resets in ${h} hours, weekly ${b}% left, resets in ${d} days">
+   <ellipse cx="72" cy="93" rx="${26+f*.42}" ry="${5+f*.04}" fill="#ffb14a" opacity="${lit?.36:.05}" ${lit?'style="animation:glow 1.400s infinite"':''}/>${logs}
+   <path d="M50 92l32-6M50 86l32 6" stroke="#6b4527" stroke-width="6" stroke-linecap="round"/>${lit?'':'<circle cx="62" cy="88" r="2.200" fill="#e0572f" style="animation:ember 2.400s infinite"/><circle cx="70" cy="90" r="1.600" fill="#e0572f" style="animation:ember 3s infinite"/>'}
+   ${fire}<g transform="translate(97 58) scale(2)" class="px">${mascot(st)}</g>${stick}${zs}
+   <rect x="22" y="101" width="116" height="30" rx="10" fill="#11181b" fill-opacity=".82"/><path d="M80 106.500v19" stroke="#fff" stroke-opacity=".16"/>${num(51,'5h',a,h+'h')}${num(109,'wk',b,d+'d')}</svg>`}
+
+const STAGES=[
+ {n:'Low use',r:'More than 60% left',d:'Big sparkling eyes that squint with joy, pink cheeks, open smile. It hops while its marshmallow turns golden.',v:[84,90,4,6]},
+ {n:'Medium use',r:'26 to 60% left',d:'Relaxed, sleepy-lidded eyes and a small content smile. It breathes slowly and toasts a fresh marshmallow.',v:[45,67,3,5]},
+ {n:'High use',r:'1 to 25% left',d:'Wide darting eyes, raised brows, wobbly mouth and sweat. It shivers and holds both hands to the last bit of fire.',v:[15,40,2,3]},
+ {n:'Exhausted',r:'Nothing left',d:'Slumped flat with drooping eyes, colour faded, blowing a sleep bubble. The fire is only smoke and embers.',v:[0,25,1,2]}];
+
+/* The backgrounds, drawn under the scene inside its 160 x 120 area */
+const DAY={g1:'#9bd06f',g2:'#74b553',g3:'#4f8f3f',s1:'#a06f48',s2:'#7d5436',sky1:'#8fcdf0',sky2:'#e3f3f3',h1:'#a9d6b4',h2:'#8cc58f',pine:'#4f8f66',pine2:'#76b088'};
+const NIGHT={g1:'#5d8f55',g2:'#3f6e46',g3:'#294f38',s1:'#5d432f',s2:'#433023',sky1:'#0f1b3d',sky2:'#2f4470',h1:'#263c5c',h2:'#223f49',pine:'#1f3f3c',pine2:'#2d5350'};
+let seed=1;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const blade=(x,y,h,c)=>`<path d="M${x-1} ${y}q${.2} ${-h*.7} ${(rnd()-.5)*2.4} ${-h}q1.6 ${h*.5} 1.8 ${h}z" fill="${c}"/>`;
+const tufts=(n,x0,x1,y,P,s=1)=>{let o='';for(let i=0;i<n;i++){const x=x0+(x1-x0)*(i+rnd()*.8)/n;o+=blade(x,y(x)+1,(2.5+rnd()*3)*s,rnd()<.5?P.g2:P.g3)}return o};
+const flower=(x,y,c)=>`<path d="M${x} ${y}v3.500" stroke="#3f7a3a" stroke-width=".8"/><g fill="${c}"><circle cx="${x-1}" cy="${y}" r="1"/><circle cx="${x+1}" cy="${y}" r="1"/><circle cx="${x}" cy="${y-1}" r="1"/><circle cx="${x}" cy="${y+1}" r="1"/></g><circle cx="${x}" cy="${y}" r=".8" fill="#ffd45e"/>`;
+const STAR=[[10,24,1.1],[24,40,.8],[36,20,.9],[47,34,.7],[61,18,1],[92,26,1.1],[104,42,.7],[116,20,.8],[150,46,.9],[14,58,.8],[30,60,.6],[88,46,.6]];
+const star=([x,y,r],c='#fff6d8')=>`<path d="M${x} ${y-r*2}L${x+r*.5} ${y-r*.5}L${x+r*2} ${y}L${x+r*.5} ${y+r*.5}L${x} ${y+r*2}L${x-r*.5} ${y+r*.5}L${x-r*2} ${y}L${x-r*.5} ${y-r*.5}z" fill="${c}"/>`;
+const stars=(l=STAR)=>l.map(s=>star(s)).join('');
+const moon=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r*1.7}" fill="#fff3c9" opacity=".12"/><path d="M${x-r*.2} ${y-r}a${r} ${r} 0 1 0 ${r*1.15} ${r*1.35}a${r*.85} ${r*.85} 0 0 1 ${-r*1.15} ${-r*1.35}z" fill="#fff0bf"/>`;
+const sun=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r*1.7}" fill="#ffe07a" opacity=".28"/><circle cx="${x}" cy="${y}" r="${r}" fill="#ffd45e"/>`;
+const cloud=(x,y,s,o=.95)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="#fff" opacity="${o}"><circle cx="5" cy="5" r="4"/><circle cx="11" cy="3" r="5"/><circle cx="17" cy="5" r="4"/><rect x="3" y="4.500" width="16" height="4.500" rx="2.250"/></g>`;
+const warm=(id,y=93)=>`<radialGradient id="${id}"><stop offset="0" stop-color="#ffb14a" stop-opacity=".55"/><stop offset="1" stop-color="#ffb14a" stop-opacity="0"/></radialGradient>`;
+let FIRE=1; /* 0 = out, 1 = full */
+const lit=(id,y=93)=>FIRE?`<ellipse cx="70" cy="${y}" rx="${28+36*FIRE}" ry="10" fill="url(#${id})" opacity="${Math.min(1,.4+.72*FIRE)}"/>`:"";
+
+const OPT=[
+{n:'Soft meadow',d:'One smooth green hill with long grass and flowers. No box.',f(n,P,u){
+  const y=x=>87+Math.pow(Math.abs(x-80)/80,3)*11;
+  return `<defs>${warm(u)}<linearGradient id="${u}g" x2="0" y2="1"><stop stop-color="${P.g1}"/><stop offset="1" stop-color="${P.g3}"/></linearGradient></defs>${n?stars()+moon(139,28,7):sun(140,28,6)+cloud(8,24,.9)}
+  ${tufts(40,3,157,y,P,1.7)}<path d="M0 104C4 92 36 86 80 86s76 6 80 18c1 14-9 24-22 24H22C9 128-1 118 0 104z" fill="url(#${u}g)"/>${n?lit(u,92):''}
+  ${tufts(9,5,21,x=>110,P,.9)}${tufts(9,140,156,x=>110,P,.9)}${tufts(6,8,20,x=>119,P,.8)}${tufts(6,141,153,x=>119,P,.8)}
+  ${n?'':[[10,99,'#fff'],[17,113,'#ff9fb2'],[146,100,'#ffb84d'],[151,110,'#fff'],[143,118,'#ff9fb2'],[91,90,'#fff']].map(a=>flower(...a)).join('')}`}},
+{n:'Pixel grass',d:'Square pixels, the same size as your mascot\'s. No box.',f(n,P,u){
+  let o='';const px=(x,y,w,h,c)=>o+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+  if(n){for(const[x,y,r]of STAR){const X=Math.round(x/2)*2,Y=Math.round(y/2)*2;px(X,Y,2,2,'#fff6d8');if(r>=1){px(X-2,Y,2,2,'#8f8a72');px(X+2,Y,2,2,'#8f8a72');px(X,Y-2,2,2,'#8f8a72');px(X,Y+2,2,2,'#8f8a72')}}
+    for(const[a,b,w]of[[134,20,8],[132,22,6],[130,24,6],[130,26,4],[130,28,4],[130,30,6],[132,32,6],[134,34,8]])px(a,b,w,2,'#fff0bf')}
+  else{for(const[x,y]of[[6,26],[108,22]]){px(x+6,y,10,2,'#fff');px(x+2,y+2,20,2,'#fff');px(x,y+4,26,4,'#fff');px(x,y+8,26,2,'#d5e6ec')}}
+  px(2,90,156,8,P.g2);px(4,88,152,2,P.g1);px(2,90,156,2,P.g1);
+  for(let x=4;x<156;x+=2){const r=rnd();if(r<.22)px(x,86,2,2,P.g2);else if(r<.3){px(x,84,2,4,P.g3)}}
+  px(2,98,156,8,P.s1);px(6,106,148,10,P.s1);px(12,116,136,8,P.s2);
+  for(let x=2;x<158;x+=4){const h=rnd()<.5?2:4;px(x,98,rnd()<.5?2:4,h,P.g3)}
+  for(const[x,y]of[[8,104],[14,110],[18,106],[142,108],[148,104],[150,112],[10,114],[144,114]])px(x,y,2,2,P.s2);
+  if(!n)for(const[x,y,c]of[[46,84,'#fff'],[90,84,'#ff9fb2'],[154,84,'#fff']]){px(x,y-2,2,2,c);px(x-2,y,2,2,c);px(x+2,y,2,2,c);px(x,y+2,2,2,c);px(x,y,2,2,'#ffd45e')}
+  return `<defs>${warm(u)}</defs><g class="px">${o}</g>${n?lit(u,92):''}`}},
+{n:'Little window',d:'A full picture with rounded corners: sky, hills and grass. This one has a box.',f(n,P,u){
+  return `<defs>${warm(u)}<linearGradient id="${u}s" x2="0" y2="1"><stop stop-color="${P.sky1}"/><stop offset=".62" stop-color="${P.sky2}"/></linearGradient><linearGradient id="${u}g" x2="0" y2="1"><stop stop-color="${P.g1}"/><stop offset="1" stop-color="${P.g3}"/></linearGradient><clipPath id="${u}c"><rect x="0" y="12" width="160" height="120" rx="14"/></clipPath></defs>
+  <g clip-path="url(#${u}c)"><rect y="12" width="160" height="120" fill="url(#${u}s)"/>${n?stars()+moon(139,30,7):sun(140,30,6)+cloud(10,26,1)+cloud(94,24,.7,.8)}
+  <path d="M0 78C22 62 44 66 66 74s54-14 94-2v30H0z" fill="${P.h1}"/><path d="M0 86c30-14 60-8 92-6s46-8 68-2v24H0z" fill="${P.h2}"/>
+  ${tufts(38,1,159,x=>87,P,1)}<path d="M0 87q80-4 160 0v45H0z" fill="url(#${u}g)"/>${n?lit(u,92):''}${tufts(8,3,20,x=>108,P,.9)}${tufts(8,141,157,x=>108,P,.9)}${tufts(7,3,19,x=>122,P,.9)}${tufts(7,142,157,x=>122,P,.9)}
+  ${n?'':[[11,101,'#fff'],[147,99,'#ff9fb2'],[152,116,'#fff'],[8,116,'#ffb84d']].map(a=>flower(...a)).join('')}</g>`}},
+{n:'Fading sky',d:'Sky, hills and grass that melt into your wallpaper. A soft edge instead of a box.',f(n,P,u){
+  return `<defs>${warm(u)}<linearGradient id="${u}s" x2="0" y2="1"><stop stop-color="${P.sky1}"/><stop offset=".62" stop-color="${P.sky2}"/></linearGradient><linearGradient id="${u}g" x2="0" y2="1"><stop stop-color="${P.g1}"/><stop offset="1" stop-color="${P.g3}"/></linearGradient><filter id="${u}b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter><mask id="${u}m" maskUnits="userSpaceOnUse" x="0" y="12" width="160" height="120"><rect x="14" y="26" width="132" height="92" rx="40" fill="#fff" filter="url(#${u}b)"/></mask></defs>
+  <g mask="url(#${u}m)"><rect y="12" width="160" height="120" fill="url(#${u}s)"/>${n?'':cloud(28,32,1)+cloud(92,30,.8)}
+  <path d="M0 78C22 62 44 66 66 74s54-14 94-2v30H0z" fill="${P.h1}"/><path d="M0 86c30-14 60-8 92-6s46-8 68-2v24H0z" fill="${P.h2}"/>
+  ${tufts(38,1,159,x=>87,P,1)}<path d="M0 87q80-4 160 0v45H0z" fill="url(#${u}g)"/>${n?lit(u,92):''}</g>${n?stars([[24,34,.9],[36,25,.7],[48,38,.7],[61,24,1],[92,29,1.1],[104,42,.7],[112,25,.8],[28,54,.7],[90,48,.6],[142,50,.7]])+moon(130,34,6):''}`}},
+{n:'Forest clearing',d:'Earth with grassy edges, stones, a mushroom and pine trees behind. No box.',f(n,P,u){
+  const pine=(x,h,w,c)=>{const b=90,t=b-h;return `<rect x="${x-1.5}" y="${b-5}" width="3" height="6" fill="${P.s2}"/><path d="M${x} ${t}l${w*.55} ${h*.38}h${-w*.2}l${w*.4} ${h*.3}h${-w*.2}l${w*.45} ${h*.27}H${x-w}l${w*.45} ${-h*.27}h${-w*.2}l${w*.4} ${-h*.3}h${-w*.2}z" fill="${c}"/>`};
+  return `<defs>${warm(u)}</defs>${n?stars([[34,24,1],[47,36,.7],[61,19,.9],[78,30,.8],[92,22,1.1],[104,38,.7],[116,28,.8]])+moon(131,27,6):cloud(62,20,.9)}
+  ${pine(28,50,13,P.pine2)}${pine(112,46,12,P.pine2)}${pine(132,40,11,P.pine2)}${pine(12,64,13,P.pine)}${pine(149,60,12,P.pine)}
+  ${tufts(34,3,157,x=>90,P,1.2)}<path d="M1 98c0-8 34-11 79-11s79 3 79 11c0 12-10 26-24 26H25C11 124 1 110 1 98z" fill="${P.g2}"/><path d="M9 97c0-5 32-7 71-7s71 2 71 7-20 9-71 9S9 102 9 97z" fill="${P.s1}"/>${n?lit(u,95):''}
+  <g fill="${n?'#7d8790':'#c3c9c6'}"><ellipse cx="46" cy="96" rx="3.500" ry="2.200"/><ellipse cx="53" cy="98.500" rx="3" ry="2"/><ellipse cx="80" cy="98.500" rx="3" ry="2"/><ellipse cx="87" cy="96.500" rx="3.500" ry="2.200"/></g>
+  <path d="M148 104v-5h3v5z" fill="#f4e6cf"/><path d="M144.500 100c0-7 10-7 10 0z" fill="#d9493c"/><circle cx="148" cy="97.500" r=".9" fill="#fff"/><circle cx="151.500" cy="98" r=".8" fill="#fff"/>${tufts(8,4,20,x=>112,P,.9)}${tufts(8,140,156,x=>112,P,.9)}`}}];
+
+let made=0;
+function withGround(i,night,v){
+  const st=stageOf(v[0],v[1]);seed=17+(i+1)*31;FIRE=st<3?v[0]/100:0;made++;
+  return scene(...v).replace(/<svg[^>]*>/,m=>m+OPT[i].f(night?1:0,night?NIGHT:DAY,'g'+made));
+}
+const pick={g:4,m:0},el=i=>document.getElementById(i);
+const buttons=(id,names,key)=>names.forEach((t,i)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{pick[key]=i;show()};el(id).append(b)});
+function show(){
+  el('name').textContent=OPT[pick.g].n;el('about').textContent=OPT[pick.g].d;
+  el('day').innerHTML=withGround(pick.g,false,STAGES[pick.m].v);el('night').innerHTML=withGround(pick.g,true,STAGES[pick.m].v);
+  [['grounds','g'],['moods','m']].forEach(([id,k])=>[...el(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===pick[k])));
+}
+buttons('grounds',OPT.map(o=>o.n),'g');buttons('moods',STAGES.map(s=>s.n),'m');show();
+</script>
+</body>
+</html>

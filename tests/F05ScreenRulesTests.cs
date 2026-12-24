@@ -838,7 +838,7 @@ namespace Campfire.Tests
         private static TimeZoneInfo Zone(string id) { return TimeZoneInfo.FindSystemTimeZoneById(id); }
 
         /// <summary>US English with every used setting fixed, so the laptop's own settings can't matter.</summary>
-        private static CultureInfo Culture(string shortTime = "h:mm tt")
+        internal static CultureInfo Culture(string shortTime = "h:mm tt")
         {
             var culture = new CultureInfo("en-US", false);
             culture.DateTimeFormat.ShortTimePattern = shortTime;
@@ -861,7 +861,7 @@ namespace Campfire.Tests
         }
 
         /// <summary>The base case, built from new objects each time. Tests change only what they name.</summary>
-        private sealed class Case
+        internal sealed class Case
         {
             public Reading R;                  // the reading in Last and Good, unless a test replaces them
             public CheckResult Last;
@@ -888,6 +888,9 @@ namespace Campfire.Tests
             {
                 ScreenModel m = ScreenRules.Build(Last, Good, Five, Week, Now, Zone, Culture);
                 Check.True(m != null, "Build returned null");
+                // Every test here checks this too: night is 6 PM to 6 AM on the zone's clock, whatever the situation.
+                int hour = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(Now, DateTimeKind.Utc), Zone).Hour;
+                Check.Equal(hour >= 18 || hour < 6, m.IsNight, "IsNight at " + hour + " o'clock");
                 return m;
             }
 
@@ -1014,7 +1017,7 @@ namespace Campfire.Tests
         private static string Name(CheckOutcome? outcome) { return outcome == null ? "last null" : outcome.ToString(); }
 
         /// <summary>One case for each row of the screen table.</summary>
-        private static Dictionary<string, Case> EveryRow()
+        internal static Dictionary<string, Case> EveryRow()
         {
             var rows = new Dictionary<string, Case>();
             foreach (Problem p in Problems()) rows.Add("rows 1 to 4, " + p.Outcome, new Case().Outcome(p.Outcome));
@@ -1042,7 +1045,7 @@ namespace Campfire.Tests
         private static string Lines(params string[] lines) { return string.Join("\n", lines); }
 
         /// <summary>A view as text, such as "70 White [3h]" or "0 Red [3h] bright".</summary>
-        private static string View(LimitView v)
+        internal static string View(LimitView v)
         {
             if (v == null) return "null";
             return string.Format("{0} {1} [{2}]{3}", v.Left, v.Tone, v.ResetText ?? "null", v.ResetBright ? " bright" : "");

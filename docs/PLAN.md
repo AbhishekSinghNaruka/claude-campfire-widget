@@ -28,7 +28,7 @@ Tell the orchestrator if any of these is wrong. They are easy to change.
 
 ## 3. Features
 
-There are 21 features in steps 2 to 6. Step 1 is the repository itself.
+There are 22 features in steps 2 to 6. F22 was added on 24 December 2026 and is built in step 3. Step 1 is the repository itself.
 
 Rules for all of them:
 
@@ -85,6 +85,15 @@ Rules for all of them:
 | Needs | F01 | F05 to F08 |
 | Tests | On screen: covered by windows, visible after Win + D, no focus, not in Alt + Tab, drags over both screens, 100% to 200% scaling, one copy only | Every row in §4 can be reached, using only made-up numbers |
 | Done | All of these seen working on this laptop | You can run it with `--sample` and try it on your wallpaper |
+
+| | F22 Forest clearing |
+|---|---|
+| Goal | The ground and sky from `campfire.html` behind the campfire, by day and by night, standing still |
+| Spec | §4: ground and sky |
+| Owns | `src/Ui/Forest.cs`; the changes it needs in `src/Ui/CampfireView.cs`, `src/Core/Contracts.cs` (`IsNight`) and `src/Core/ScreenRules.cs`; the F01, F05 and F06 tests and `tests/compare-campfire.ps1` where they change |
+| Needs | F05, F06. Built before F07, because F07 measures the cost of motion with the forest there |
+| Tests | Night starts at 18:00 and ends at 06:00 local time, in several time zones and in every situation; pictures of all four stages by day and by night compared with the design; everything from F06 still holds; the cost of a redraw |
+| Done | The orchestrator sees no difference from the design at actual size and at 2.45 times |
 
 **Stop here.** The owner approves the look before step 4.
 
@@ -215,6 +224,7 @@ public sealed class ScreenModel           // everything the campfire, window and
     public LimitView FiveHour;
     public LimitView Weekly;
     public string PlateText;              // replaces the numbers when not null
+    public bool IsNight;                  // 6 PM to 6 AM on the laptop's clock
     public string Message = "";           // the bottom line
     public string HoverText = "";
     public int RingLeft;
@@ -242,8 +252,8 @@ Rules for these types:
 | `ForecastMemory Forecast.Update(ForecastMemory old, Limit now, DateTime nowUtc, TimeSpan window)`, `DateTime? RunsOutUtc(ForecastMemory memory, Limit now, DateTime nowUtc, TimeSpan window)`, `DateTime Round(DateTime localTime, TimeSpan step)` | F04 |
 | `ScreenModel ScreenRules.Build(CheckResult last, Reading lastGood, ForecastMemory five, ForecastMemory week, DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)` | F05 |
 | `CampfireView.Show(ScreenModel model)` | F06 |
-| `CampfireMotion.Start(CampfireView view)`, `Stop()` | F07 |
-| `WidgetWindow.Show(ScreenModel model)`; events `Clicked`, `Moved`, `MenuRequested`, `SignInRequested` | F08 |
+| `new CampfireMotion()`, `Start(CampfireView view)`, `Stop()` | F07 |
+| `WidgetWindow(FrameworkElement picture, Rect signInArea)`, `Show(ScreenModel model)`; events `Clicked`, `Moved`, `MenuRequested`, `SignInRequested` | F08 |
 | `Store.LoadSettings()`, `SaveSettings(...)`, `LoadLast()`, `SaveLast(...)`, `LogError(DateTime, CheckOutcome)` | F10 |
 | `CheckResult ClaudeRunner.Check()`, `void ClaudeRunner.StartSignIn()` | F11 |
 | `DateTime? CheckTiming.Next(TimingState state, DateTime nowUtc)`; null means don't check | F12 |
@@ -269,6 +279,18 @@ How F02 to F05 behave where the spec leaves room (their classes are `public stat
 - **F05, faded:** when the last good check is over 20 minutes old, or a reset time has passed. The plate then shows "From 4:51 PM" or "Reset due, checking" in place of the percentages, which stay in the hover text. F14 must check `State`, because `RingLeft` keeps its last value.
 - **F05, forecast:** counted from `Reading.TakenAtUtc`. The time shown is always after now and before the reset. If rounding makes that impossible, the message gives the percentage left instead.
 - **F05, order when both limits apply:** the one with less left is named, and a tie goes to the 5-hour limit.
+
+How F06 to F08 share the screen:
+
+- **F07, motion:** `CampfireMotion` is an object with one timer. All parts of a stage move on the same few frames, 4.7 to 6 a second, because one redraw costs 2.5 to 3.1 ms and the limit is 20 ms a second. That gives a stepped look, which the owner judges at the end of step 3. The app calls `Stop` before it closes the window.
+- **F09, render mode:** the app sets `RenderOptions.ProcessRenderMode = SoftwareOnly` before it makes a window. Without it the widget uses about 75 MB of private memory, over the limit of 60; with it 50 to 54 MB, at the same processor cost at 100% scaling. At 200% motion then costs 21 to 26 ms a second instead of 16 to 18.
+- **Memory** is judged by private memory, which is what the widget itself needs. The working set also counts Windows files shared with other programs, and passes 60 MB (about 61) once the menu has been opened. Task Manager shows 12 to 14 MB.
+- **F22, night:** `ScreenRules.Build` sets `ScreenModel.IsNight` in every state, from the local time: true from 18:00 up to 06:00. Only the picture uses it. The hours are on the owner's "revisit later" list in `docs/IDEAS.md`, so they stay in one place in the code.
+- **F06 draws everything you see**, always as one picture of 160 × 120 units: scene, plate, numbers, hourglasses, `PlateText`, the Sign in button's look, and the faded look. `CampfireView` is a `FrameworkElement`, and its read-only `SignInArea` says where the button is. It also offers the parts that move, so F07 can move them without redrawing.
+- **F08 doesn't know `CampfireView`.** It holds any picture of that size, so both can be built at the same time. It has 4 clear units around the picture for the soft shadow. The widget's position always means the corner of the 160 × 120 picture.
+- **F08's `Show`** uses only `State` (is the Sign in area a button?) and `HoverText`. The app gives the same model to the picture and to the window.
+- **F08, extras for the app:** `Position`, `Scale`, `AlwaysOnTop`, `MoveToStart()`, `Handle`, and the events `ScreensChanged` (F15) and `Closed`, raised when something other than the app closes the window: the app then quits.
+- **Checks that disturb the owner** (Win + D, moving other windows, changing the scaling or unplugging a screen) are never done by agents. The orchestrator collects them and asks the owner.
 
 A worker who needs a change here asks the orchestrator, who changes this section first.
 
@@ -299,6 +321,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | §3 included | Usage and resets F02, F03. Forecast F04. Look F06, F07. Ring F14. Drag F08, F15. Always on top F08, F17. Start with Windows F18. Sign-in reminder F05 |
 | §3 one-model weekly limit | F02, F05 |
 | §4 what it shows | F03, F05, F06, F08 |
+| §4 ground and sky | F05, F06, F22 |
 | §4 expressions | F03, F06, F07 |
 | §4 animation | F07, F16, F17 |
 | §4 bottom line, situations | F05, F08, F09 |
@@ -339,7 +362,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 |---|---|
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
-| 3. Campfire with sample numbers: F06 to F09 | Waiting |
+| 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
