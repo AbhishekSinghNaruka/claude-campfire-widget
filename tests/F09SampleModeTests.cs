@@ -74,9 +74,9 @@ namespace Campfire.Tests
             Numbers("Week used up", ScreenState.Live, null, Stage.Exhausted, 70, 0, 0, "Weekly limit reached. 5-hour still has 70% left"),
             Numbers("Nearly nothing left", ScreenState.Live, null, Stage.High, 8, 6, 1, null),
             Numbers("Everything left", ScreenState.Live, null, Stage.Low, 100, 100, 7, "On track until both resets"),
-            Numbers("No 5-hour window running", ScreenState.Live, null, Stage.Low, 100, 55, 4, null),
+            Numbers("No 5-hour window running", ScreenState.Live, null, Stage.Medium, 100, 55, 4, null),
             Numbers("5-hour may run out early", ScreenState.Live, null, Stage.Medium, 40, 80, 6, "5-hour may run out ..."),
-            Numbers("Week may run out early", ScreenState.Live, null, Stage.Low, 75, 50, 4, "Weekly may run out ..."),
+            Numbers("Week may run out early", ScreenState.Live, null, Stage.Medium, 75, 50, 4, "Weekly may run out ..."),
             Numbers("Sign-in ends soon", ScreenState.Live, null, Stage.Low, 84, 90, 7, "Sign in again by ..."),
             Numbers("Old numbers", ScreenState.Faded, "From ...", Stage.Medium, 45, 67, 5, "These numbers are from ..."),
             Numbers("No internet, recent numbers", ScreenState.Live, null, Stage.Medium, 45, 67, 5, "No internet. These numbers are from ..."),
@@ -281,6 +281,11 @@ namespace Campfire.Tests
             string all = " in <" + m.HoverText.Replace("\n", "|") + ">" + at;
             Check.Equal(NotYours, lines[0], "first hover line" + at);
             Check.True(lines.Length >= 2, "nothing after the first hover line" + at);
+            if (m.State == ScreenState.Live)
+            {
+                CheckLiveHover(index, m, lines, culture, all);
+                return;
+            }
             Check.Equal(m.Message, lines[1], "second hover line" + at);
             if (Table[index].Five < 0)
             {
@@ -301,6 +306,28 @@ namespace Campfire.Tests
             Check.True(last.StartsWith(start) && IsTime(last.Substring(start.Length), culture), "last hover line" + all);
             if (m.PlateText != null && m.PlateText.StartsWith("From "))
                 Check.Equal(m.PlateText.Substring(5), last.Substring(start.Length), "time of the last good check" + at);
+        }
+
+        // Live: the problem or sign-in line if there is one, then the reset times.
+        private static void CheckLiveHover(int index, ScreenModel m, string[] lines, CultureInfo culture, string all)
+        {
+            bool problem = m.Message.Contains("These numbers are from ");
+            int i = 1;
+            if (problem || m.Message.StartsWith("Sign in again by ")) Check.Equal(m.Message, lines[i++], "message line" + all);
+            if (index == NoWindow) Check.Equal("5-hour starts with your next message", lines[i++], "5-hour hover line" + all);
+            else CheckResetLine("5-hour", lines[i++], culture, all);
+            CheckResetLine("Weekly", lines[i++], culture, all);
+            string start = "Last good check ";
+            int end = problem ? lines.Length : lines.Length - 1;
+            for (; i < end; i++)
+                Check.True(Regex.IsMatch(lines[i], @"^\S.*: (\d+% left(, resets .+)?|Reset due, checking)$"), "model hover line" + all);
+            if (!problem) Check.True(lines[i].StartsWith(start) && IsTime(lines[i].Substring(start.Length), culture), "last hover line" + all);
+        }
+
+        private static void CheckResetLine(string name, string line, CultureInfo culture, string all)
+        {
+            string start = name + " reset ";
+            Check.True(line.StartsWith(start) && IsTime(line.Substring(start.Length), culture), name + " hover line" + all);
         }
 
         private static void CheckLimitLine(string name, int left, bool mayBeDue, string line, CultureInfo culture, string all)
@@ -362,7 +389,7 @@ namespace Campfire.Tests
                 Some(all, m => m.Message.StartsWith(start), "message \"" + start + "\"");
 
             // "Situations"
-            Some(numbers, m => m.FiveHour.Left == 100 && m.FiveHour.ResetText == "" && m.HoverText.Contains("Starts with your next message"), "no 5-hour window");
+            Some(numbers, m => m.FiveHour.Left == 100 && m.FiveHour.ResetText == "" && m.HoverText.Contains("tarts with your next message"), "no 5-hour window");
             Some(numbers, m => m.FiveHour.Left == 0 && m.FiveHour.ResetBright && m.Stage == Stage.Exhausted, "5-hour limit reached");
             Some(numbers, m => m.Weekly.Left == 0 && m.Weekly.ResetBright && m.Logs == 0, "weekly limit reached");
             Some(numbers, m => m.State == ScreenState.Faded && m.PlateText.StartsWith("From ") && m.Message.StartsWith("These numbers"), "old numbers");

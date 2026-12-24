@@ -94,7 +94,10 @@ namespace Campfire
             else
                 model.Message = LiveMessage(model, reading, five, week, nowUtc, zone, culture);
 
-            model.HoverText = Hover(model.Message, taken, reading, nowUtc, zone, culture);
+            if (model.State == ScreenState.Live)
+                model.HoverText = LiveHover(model.Message, taken, last, reading, nowUtc, zone, culture);
+            else
+                model.HoverText = Hover(model.Message, taken, reading, nowUtc, zone, culture);
             return model;
         }
 
@@ -177,13 +180,16 @@ namespace Campfire
                 return WeekName + " has " + weekLeft + "% left";
             }
 
-            if (reading.SignInEndsUtc != null)
-            {
-                DateTime ends = reading.SignInEndsUtc.Value;
-                if (ends > nowUtc && ends - nowUtc <= SignInNotice)
-                    return "Sign in again by " + Format(Local(ends, zone), "dddd", culture);
-            }
-            return "On track until both resets";
+            return SignInMessage(reading, nowUtc, zone, culture) ?? "On track until both resets";
+        }
+
+        // Null unless the sign-in ends within the notice time.
+        private static string SignInMessage(Reading reading, DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
+        {
+            if (reading.SignInEndsUtc == null) return null;
+            DateTime ends = reading.SignInEndsUtc.Value;
+            if (ends <= nowUtc || ends - nowUtc > SignInNotice) return null;
+            return "Sign in again by " + Format(Local(ends, zone), "dddd", culture);
         }
 
         // Null when neither limit is forecast to run out, or the time to show has already passed.
@@ -216,6 +222,26 @@ namespace Campfire
                 + Format(shownLocal, pattern, culture);
         }
 
+        // Live numbers are already in the picture, so the hover text mostly gives times.
+        private static string LiveHover(string message, string taken, CheckResult last, Reading reading,
+            DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
+        {
+            // Live and not Ok can only be a failed check, and then the message says so and gives the time.
+            bool problem = last != null && last.Outcome != CheckOutcome.Ok;
+            var lines = new List<string>();
+            string first = problem ? message : SignInMessage(reading, nowUtc, zone, culture);
+            if (first != null) lines.Add(first);
+            if (NoWindow(reading.FiveHour))
+                lines.Add(FiveHourName + " starts with your next message");
+            else if (reading.FiveHour.ResetsAtUtc != null)
+                lines.Add(FiveHourName + " reset " + ResetTime(reading.FiveHour, nowUtc, zone, culture));
+            if (reading.Weekly.ResetsAtUtc != null)
+                lines.Add(WeekName + " reset " + ResetTime(reading.Weekly, nowUtc, zone, culture));
+            AddModelLines(lines, reading, nowUtc, zone, culture);
+            if (!problem) lines.Add("Last good check " + taken);
+            return string.Join("\n", lines);
+        }
+
         private static string Hover(string message, string taken, Reading reading, DateTime nowUtc,
             TimeZoneInfo zone, CultureInfo culture)
         {
@@ -225,16 +251,20 @@ namespace Campfire
                 ? FiveHourName + ": 100% left. Starts with your next message"
                 : LimitLine(FiveHourName, reading.FiveHour, nowUtc, zone, culture));
             lines.Add(LimitLine(WeekName, reading.Weekly, nowUtc, zone, culture));
-            if (reading.ModelWeekly != null)
-            {
-                foreach (Limit model in reading.ModelWeekly)
-                {
-                    if (model == null || string.IsNullOrWhiteSpace(model.Name)) continue;
-                    lines.Add(LimitLine(model.Name, model, nowUtc, zone, culture));
-                }
-            }
+            AddModelLines(lines, reading, nowUtc, zone, culture);
             lines.Add("Last good check " + taken);
             return string.Join("\n", lines);
+        }
+
+        private static void AddModelLines(List<string> lines, Reading reading, DateTime nowUtc, TimeZoneInfo zone,
+            CultureInfo culture)
+        {
+            if (reading.ModelWeekly == null) return;
+            foreach (Limit model in reading.ModelWeekly)
+            {
+                if (model == null || string.IsNullOrWhiteSpace(model.Name)) continue;
+                lines.Add(LimitLine(model.Name, model, nowUtc, zone, culture));
+            }
         }
 
         // No 5-hour window is running: none reported, or nothing used and no reset time.
@@ -250,12 +280,17 @@ namespace Campfire
 
             string line = name + ": " + LookRules.Left(limit.UsedPercent) + "% left";
             if (limit.ResetsAtUtc == null) return line;
+            return line + ", resets " + ResetTime(limit, nowUtc, zone, culture);
+        }
 
+        // Only for a limit that has a reset time.
+        private static string ResetTime(Limit limit, DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
+        {
             // Reports may say 14:59:59.9, so the time shown is the nearest minute.
             DateTime reset = limit.ResetsAtUtc.Value;
             DateTime local = Local(reset, zone);
             DateTime toMinute = reset + (Forecast.Round(local, TimeSpan.FromMinutes(1)) - local);
-            return line + ", resets " + DayAndTime(toMinute, reset, nowUtc, zone, culture);
+            return DayAndTime(toMinute, reset, nowUtc, zone, culture);
         }
 
         // The time, with the day or date when it is far from now. exactUtc decides how far.
