@@ -387,12 +387,12 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
 | 4. Real numbers: F10 to F13 | In `main` since 24 Dec 2026, pull request 3 |
-| 5. Living on Windows: F14 to F19 | All built, reviewed and merged. Waiting for the last checks and the owner's yes. The owner approved building F18 and F19 on 24 Dec 2026; the owner runs the firewall scripts and turns on Start with Windows personally |
-| 6. Full day and README: F20, F21 | Waiting |
+| 5. Living on Windows: F14 to F19 | Accepted by the owner on 25 December 2026, into `main` through pull request 4. The owner added the firewall rule and turned on Start with Windows |
+| 6. Full day and README: F20, F21 | F20 and F21 building on `step-6-full-day` |
 
 ## 10. Agent workflow
 
-The owner's limits, set on 23 December 2026: up to 10 agents at once across all roles, and work stops at 90% of either usage limit. These replace the earlier limits of two agents and 80%.
+The owner's limits, set on 23 December 2026: up to 10 agents at once across all roles, and work stops at 90% of either usage limit. These replace the earlier limits of two agents and 80%. Only until the weekly reset on 28 December 2026, the owner raised the weekly stop to 96%; the 5-hour stop stays at 90%.
 
 ### Who does what
 
