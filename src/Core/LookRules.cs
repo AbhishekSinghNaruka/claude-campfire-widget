@@ -20,12 +20,13 @@ namespace Campfire
             return (int)Math.Min(100, Math.Floor(left + noise));
         }
 
-        // The week changes the stage only when it is used up.
+        // The mascot's face follows whichever limit has less left.
         public static Stage StageFor(int fiveHourLeft, int weekLeft)
         {
-            if (fiveHourLeft <= 0 || weekLeft <= 0) return Stage.Exhausted;
-            if (fiveHourLeft <= 25) return Stage.High;
-            if (fiveHourLeft <= 60) return Stage.Medium;
+            int left = Math.Min(fiveHourLeft, weekLeft);
+            if (left <= 0) return Stage.Exhausted;
+            if (left <= 25) return Stage.High;
+            if (left <= 60) return Stage.Medium;
             return Stage.Low;
         }
 

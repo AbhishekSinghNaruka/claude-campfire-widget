@@ -81,8 +81,8 @@ svg text{font-family:"Segoe UI Variable Text","Segoe UI",sans-serif}
 <script>
 const O='#d97757',K='#1f1e1d';
 const tone=v=>v<=0?'#ff9288':v<=10?'#ff9288':v<=25?'#ffcb52':'#fff';
-/* 5-hour LEFT decides the stage; an empty week also means exhausted, because Claude stops either way */
-const stageOf=(a,b)=>a<=0||b<=0?3:a<=25?2:a<=60?1:0;
+/* whichever limit has less LEFT decides the mascot; the fire follows the 5-hour limit and the logs the week */
+const stageOf=(a,b)=>(m=>m<=0?3:m<=25?2:m<=60?1:0)(Math.min(a,b));
 const R=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}"${f?` fill="${f}"`:''}/>`;
 
 /* mascot on a 28 x 18 pixel grid, drawn at 2x, facing the fire on its left */
@@ -156,7 +156,7 @@ seg('wall',['Dusk','Bright','Dark'],k=>S.wall===k.toLowerCase(),k=>S.wall=k.toLo
 $('ra').oninput=e=>{S.a=+e.target.value;draw()};$('rb').oninput=e=>{S.b=+e.target.value;draw()};$('rh').oninput=e=>{S.h=+e.target.value;draw()};$('rd').oninput=e=>{S.d=+e.target.value;draw()};
 function draw(){const night=S.wall!=='bright';document.body.className='wall-'+S.wall;drawFour(night);$('ra').value=S.a;$('rb').value=S.b;$('oa').textContent=S.a+'%';$('ob').textContent=S.b+'%';$('rh').value=S.h;$('rd').value=S.d;$('oh').textContent=S.h+(S.h>1?' hours':' hour');$('od').textContent=S.d+(S.d>1?' days':' day');
   $('big').innerHTML=$('act').innerHTML=scene(S.a,S.b,S.h,S.d,night);
-  $('say').textContent=S.b<=0?'No logs left, so the fire is out even though the 5-hour limit has room. Claude stops in this case too.':STAGES[stageOf(S.a,S.b)].n+'. '+STAGES[stageOf(S.a,S.b)].r+' of the 5-hour limit.';
+  $('say').textContent=S.b<=0?'No logs left, so the fire is out even though the 5-hour limit has room. Claude stops in this case too.':STAGES[stageOf(S.a,S.b)].n+'. '+STAGES[stageOf(S.a,S.b)].r+' of the '+(S.a<=S.b?'5-hour':'weekly')+' limit.';
   document.querySelectorAll('.btns button').forEach(b=>b.setAttribute('aria-pressed',!!b.on()))}
 draw();
 </script>

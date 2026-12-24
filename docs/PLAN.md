@@ -103,7 +103,7 @@ Rules for all of them:
 |---|---|---|
 | Goal | Keep position, look, last reading and a small error log | Start Claude Code exactly as §14 says, and return its report |
 | Spec | §7 rule 6 | §6, §7 rules 1, 3 and 4, §14 |
-| Owns | `src/Core/Store.cs` | `src/Core/ClaudeRunner.cs`, `tests/FakeClaude/` |
+| Owns | `src/Core/Store.cs` | `src/Core/ClaudeRunner.cs`, `tests/FakeClaude/`; the ended sign-in in `src/Core/ReportReader.cs` |
 | Needs | F01 | F01, F02 |
 | Tests | Save and load; damaged file; missing folder; the log can't hold a number, name or email and stays small | With a stand-in program: exact command, settings removed and added, 30-second stop of only that process, missing program, old version, sign-in command |
 | Done | Nothing is written anywhere else | A real check works, and other Claude Code processes are untouched |
@@ -254,9 +254,9 @@ Rules for these types:
 | `CampfireView.Show(ScreenModel model)` | F06 |
 | `new CampfireMotion()`, `Start(CampfireView view)`, `Stop()` | F07 |
 | `WidgetWindow(FrameworkElement picture, Rect signInArea)`, `Show(ScreenModel model)`; events `Clicked`, `Moved`, `MenuRequested`, `SignInRequested` | F08 |
-| `Store.LoadSettings()`, `SaveSettings(...)`, `LoadLast()`, `SaveLast(...)`, `LogError(DateTime, CheckOutcome)` | F10 |
-| `CheckResult ClaudeRunner.Check()`, `void ClaudeRunner.StartSignIn()` | F11 |
-| `DateTime? CheckTiming.Next(TimingState state, DateTime nowUtc)`; null means don't check | F12 |
+| `new Store(string folder)`, `Store.DefaultFolder`, `Settings LoadSettings()`, `bool SaveSettings(Settings)`, `LastData LoadLast(DateTime nowUtc)`, `bool SaveLast(LastData)`, `bool LogError(DateTime nowUtc, CheckOutcome outcome)`, `bool LogWindowTest(DateTime nowUtc, bool started)` | F10 |
+| `new ClaudeRunner()`, `CheckResult Check()`, `void StartSignIn()`, event `SignInFinished`, `Dispose()` | F11 |
+| `DateTime? CheckTiming.Next(TimingState state, DateTime nowUtc)`; null means don't check. `void Record(TimingState, CheckResult, DateTime nowUtc)`, `bool MayAsk(TimingState, DateTime nowUtc)` | F12 |
 | `TrayRing.Show(ScreenModel model)` | F14 |
 | `Point PositionMemory.Place(Settings settings, IList<ScreenArea> screens, Size widget)` | F15 |
 | `bool MotionPauses.ShouldMove` and event `Changed` | F16 |
@@ -270,6 +270,7 @@ How F02 to F05 behave where the spec leaves room (their classes are `public stat
 - **F02, lines and dates:** the last usage line and the last result line win. The sign-in end date may be a time with an offset, or Unix seconds or milliseconds. Anything else is null.
 - **F03, numbers:** results stay between 0 and 100. Calculation noise up to 0.000000001 is ignored before rounding down. A value that is not a number throws `ArgumentException`.
 - **F03, hourglass text:** "" when there is no reset time or it has already passed.
+- **F03, stage (changed 24 Dec 2026):** follows the lower of the two limits. The fire already takes its size from the 5-hour limit alone. Sparks and the marshmallow belong to the mascot's stage, so a worried mascot has neither, also beside a big fire.
 - **F04, pace:** the average starts at the reset time minus the window, with 0 used. After an early fall of 5 points or more it starts at that moment, with what was used then. `RunsOutUtc` returns null while it must stay silent (1 hour for the 5-hour limit, 24 hours for the week, counted from that start), when nothing is being used, when the limit is already used up, and when it would last until the reset. `Update` returns new data and doesn't change `old`, which is null on the first check.
 - **F04, rounding:** `Round` works on local time, because India is half an hour off UTC and rounding UTC to the hour would show 1:30. The caller converts first.
 - **F04, same window:** reset times within 5 minutes of each other are the same window. An early fall of 5 points counts as a free reset even if the reset time moved too. The fall is measured from the latest value. `Update` returns null when no window is running.
@@ -279,6 +280,7 @@ How F02 to F05 behave where the spec leaves room (their classes are `public stat
 - **F05, faded:** when the last good check is over 20 minutes old, or a reset time has passed. The plate then shows "From 4:51 PM" or "Reset due, checking" in place of the percentages, which stay in the hover text. F14 must check `State`, because `RingLeft` keeps its last value.
 - **F05, forecast:** counted from `Reading.TakenAtUtc`. The time shown is always after now and before the reset. If rounding makes that impossible, the message gives the percentage left instead.
 - **F05, order when both limits apply:** the one with less left is named, and a tie goes to the 5-hour limit.
+- **F05, hover text (changed 24 Dec 2026):** while the numbers are live and the last check worked: "5-hour reset 01:10", "Weekly reset Mon 13:30", "Last good check 23:14", with the sign-in reminder first when it applies. Without a 5-hour window: "5-hour starts with your next message". A limit for one model keeps its percentage, because the campfire doesn't show it.
 
 How F06 to F08 share the screen:
 
@@ -292,6 +294,22 @@ How F06 to F08 share the screen:
 - **F08, extras for the app:** `Position`, `Scale`, `AlwaysOnTop`, `MoveToStart()`, `Handle`, and the events `ScreensChanged` (F15) and `Closed`, raised when something other than the app closes the window: the app then quits.
 - **Checks that disturb the owner** (Win + D, moving other windows, changing the scaling or unplugging a screen) are never done by agents. The orchestrator collects them and asks the owner.
 
+How F10 to F13 behave:
+
+- **F10, what is saved:** `settings.json`, `last.json` and `errors.log`, only in the widget folder. `LastData` holds the last good `Reading` and the two `ForecastMemory` values. A damaged file counts as missing, and saving never throws. `LoadLast` returns null for a reading from the future, because a changed clock must not make old numbers look live.
+- **F10, the log** takes only a time and an outcome or the answer of test 3b, never free text, so nothing private can get in. It keeps the newest 500 lines at most.
+- **F11, no sign-in** (seen on 24 December 2026 with an empty profile): exit code 0, an `assistant` line with `local_command_run.command` = `usage` but no `usage_report`, and a `result` line without `credential_expires_at`. Both missing means `SignInEnded`. Only one missing means `ReportChanged`. A report from a sign-in that ran out by itself has not been seen yet.
+- **F12, when test 3b failed:** automatic checks stop while no 5-hour window runs, also after a failed check, but a click still checks. Otherwise the widget could never notice that Claude is in use again.
+- **F11, too old:** the version number of the file `claude.exe` is below 2.1.318. It is read without starting the program.
+- **F11, its own processes:** each one runs in a Windows job that ends with the widget, so only processes the widget started can be stopped, together with anything they started. Their output is never logged. The sign-in is different: only Claude Code itself is in its job, because the browser it opens belongs to the owner and must never be closed.
+- **F11, environment:** `NODE_OPTIONS`, `BUN_OPTIONS` and `NODE_TLS_REJECT_UNAUTHORIZED` are removed too, because they could load foreign code into Claude Code or switch off its certificate checks. The owner's proxy settings stay.
+
+- **F13, test 3b** uses the ordinary checks. Two in a row without a window: a check doesn't start one. A new window that is still at exactly 0 used a few minutes later, twice: it does, because nobody was using Claude. Two later checks without a window overturn a "does". Without a window means within one run of the widget, 2 minutes to 4 hours apart.
+- **F13, known limits:** if test 3b says "does", a weekly reset without a window shows "Reset due, checking" until a click, and a new window is noticed after a click. Look at both again if that is the answer. If the clock is set back while offline, an old reading can look live again for up to 20 minutes.
+- **Step 4, tested with the real program:** same numbers and reset times as Claude's own report; closes in 0.3 seconds during a check and leaves nothing running; no internet with an old reading, with none, and back; an empty profile shows Sign in. About 1.4% of one processor core and 56 MB. Measure processor cycles, not `TotalProcessorTime`: that counts in 15.6 ms steps and showed up to four times too much, for sample mode too. Not tested: a real sign-in, real sleep and lock, a full day, the answer of test 3b.
+- **F13, when a check does start one:** after the window ends, the screen says 100% and "Starts with your next message", and it still fades after 20 minutes, so an old number never looks live.
+- **F13, the program:** no arguments starts the live widget, `--sample` the sample one. Until F17 the live menu has only Check now, Sign in and Quit.
+
 A worker who needs a change here asks the orchestrator, who changes this section first.
 
 ## 6. Flows
@@ -302,7 +320,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 |---|---|---|
 | A. First start and sign-in | Widget appears top right → first check says there is no sign-in → **Sign in** button → Claude Code opens your browser → you finish there → the next check shows numbers | F01, F02, F05, F06, F08, F10, F11, F12, F13, F15 |
 | B. Normal check | Timer → Claude Code starts, asks Anthropic, returns the report and closes → percentages and times are kept, the rest is dropped → campfire, message and ring update → reading saved | F01 to F08, F10 to F14 |
-| C. A limit running low | 25% left: amber, worried face, small fire. 10% left: red. The message gives the forecast or the percentage left | F03 to F07, F14 |
+| C. A limit running low | 25% left of either limit: amber number and worried face. A low 5-hour limit also makes the fire small, a low week leaves few logs. 10% left: red | F03 to F07, F14 |
 | D. A limit running out | 0%: smoke and embers, sleeping mascot, bright reset time. If the week runs out there are no logs either | F03, F05, F06, F07, F14 |
 | E. A reset | Reset time passes → "Reset due, checking" → a check straight away → new numbers. A fall of 5 points earlier than expected restarts the forecast | F02, F04, F05, F11, F12, F13 |
 | F. No internet | Report comes back with no limits → old numbers stay, with their time → after 20 minutes it fades → waits grow up to 1 hour → recovers by itself | F02, F05, F08, F10, F11, F12, F13 |
@@ -363,7 +381,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
-| 4. Real numbers: F10 to F13 | Waiting |
+| 4. Real numbers: F10 to F13 | Approved by the owner on 24 Dec 2026 |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
 

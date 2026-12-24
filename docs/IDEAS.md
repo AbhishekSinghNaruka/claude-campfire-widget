@@ -25,6 +25,7 @@ Quick decisions that are good enough to build with now. The owner wants to look 
 |---|---|---|---|
 | R1 | Night runs from 6 PM to 6 AM on the laptop's clock | 24 Dec 2026 | The real sunset moves through the year. Fixed hours, hours you can set, or following the Windows dark theme are all possible |
 | R2 | The campfire moves in steps, about 5 or 6 pictures a second. The owner tried it: good enough for now | 24 Dec 2026 | Smoother motion goes over the limit of 2% of one processor core. A higher limit, or a different way of drawing, could make it smoother |
+| R3 | The hover text leaves out the run-out forecast ("Weekly may run out Fri, about 1 AM"). It is still worked out, but shown nowhere | 24 Dec 2026 | Without a day it was confusing. A clearer wording could bring it back, or its code can be removed |
 
 To see the backgrounds move, open [backgrounds.html](backgrounds/backgrounds.html) in a browser.
 

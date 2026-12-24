@@ -55,16 +55,13 @@ namespace Campfire.Tests
 
         public static void StageBoundaries()
         {
-            Stage(0, 50, Campfire.Stage.Exhausted);
-            Stage(1, 50, Campfire.Stage.High);
-            Stage(10, 50, Campfire.Stage.High);
-            Stage(11, 50, Campfire.Stage.High);
-            Stage(25, 50, Campfire.Stage.High);
-            Stage(26, 50, Campfire.Stage.Medium);
-            Stage(60, 50, Campfire.Stage.Medium);
-            Stage(61, 50, Campfire.Stage.Low);
-            Stage(100, 50, Campfire.Stage.Low);
-            Stage(100, 1, Campfire.Stage.Low);
+            BothWays(0, Campfire.Stage.Exhausted);
+            BothWays(1, Campfire.Stage.High);
+            BothWays(25, Campfire.Stage.High);
+            BothWays(26, Campfire.Stage.Medium);
+            BothWays(60, Campfire.Stage.Medium);
+            BothWays(61, Campfire.Stage.Low);
+            BothWays(100, Campfire.Stage.Low);
         }
 
         public static void StageWithWeekUsedUp()
@@ -77,7 +74,7 @@ namespace Campfire.Tests
         {
             Stage(-1, 50, Campfire.Stage.Exhausted);
             Stage(50, -1, Campfire.Stage.Exhausted);
-            Stage(150, 50, Campfire.Stage.Low);
+            Stage(150, 50, Campfire.Stage.Medium);
             Stage(100, 150, Campfire.Stage.Low);
         }
 
@@ -86,7 +83,8 @@ namespace Campfire.Tests
             for (int a = 0; a <= 100; a++)
                 for (int b = 0; b <= 100; b++)
                 {
-                    int design = a <= 0 || b <= 0 ? 3 : a <= 25 ? 2 : a <= 60 ? 1 : 0;
+                    int low = Math.Min(a, b);
+                    int design = low <= 0 ? 3 : low <= 25 ? 2 : low <= 60 ? 1 : 0;
                     Stage(a, b, (Stage)design);    // the enum is in the design's order
                 }
         }
@@ -224,6 +222,13 @@ namespace Campfire.Tests
         private static void Stage(int five, int week, Stage expected)
         {
             Check.Equal(expected, LookRules.StageFor(five, week), "StageFor(" + five + ", " + week + ")");
+        }
+
+        // The edge as the 5-hour limit and as the week, with the other one full.
+        private static void BothWays(int left, Stage expected)
+        {
+            Stage(left, 100, expected);
+            Stage(100, left, expected);
         }
 
         private static void Logs(int week, int expected)
