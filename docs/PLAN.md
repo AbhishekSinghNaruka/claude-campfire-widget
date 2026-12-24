@@ -382,7 +382,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
 | 4. Real numbers: F10 to F13 | In `main` since 24 Dec 2026, pull request 3 |
-| 5. Living on Windows: F14 to F19 | F15 building. F14, F16 and F17 waiting. The owner approved building F18 and F19 on 24 Dec 2026; the owner runs the firewall scripts and turns on Start with Windows personally |
+| 5. Living on Windows: F14 to F19 | F15 merged, reviewed together with F14. F14 building. F16, F18, F17 and F19 waiting. The owner approved building F18 and F19 on 24 Dec 2026; the owner runs the firewall scripts and turns on Start with Windows personally |
 | 6. Full day and README: F20, F21 | Waiting |
 
 ## 10. Agent workflow
