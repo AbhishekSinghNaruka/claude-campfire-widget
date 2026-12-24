@@ -90,7 +90,7 @@ Rules for all of them:
 |---|---|
 | Goal | The ground and sky from `campfire.html` behind the campfire, by day and by night, standing still |
 | Spec | §4: ground and sky |
-| Owns | `src/Ui/Forest.cs`; the changes it needs in `src/Ui/CampfireView.cs`, `src/Core/Contracts.cs` (`IsNight`) and `src/Core/ScreenRules.cs`; the F05 and F06 tests and `tests/compare-campfire.ps1` where they change |
+| Owns | `src/Ui/Forest.cs`; the changes it needs in `src/Ui/CampfireView.cs`, `src/Core/Contracts.cs` (`IsNight`) and `src/Core/ScreenRules.cs`; the F01, F05 and F06 tests and `tests/compare-campfire.ps1` where they change |
 | Needs | F05, F06. Built before F07, because F07 measures the cost of motion with the forest there |
 | Tests | Night starts at 18:00 and ends at 06:00 local time, in several time zones and in every situation; pictures of all four stages by day and by night compared with the design; everything from F06 still holds; the cost of a redraw |
 | Done | The orchestrator sees no difference from the design at actual size and at 2.45 times |
@@ -359,7 +359,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 |---|---|
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
-| 3. Campfire with sample numbers: F06 to F09, F22 | F06 accepted. F08 accepted; its checks by eye (Win + D, two screens, scaling, Explorer restart) wait for the owner at the end of the step. F22 forest building. F07 being briefed. F09 waiting |
+| 3. Campfire with sample numbers: F06 to F09, F22 | F06 accepted. F08 accepted; its checks by eye (Win + D, two screens, scaling, Explorer restart) wait for the owner at the end of the step. F22 forest accepted. F07 being briefed. F09 waiting |
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
