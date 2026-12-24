@@ -20,6 +20,9 @@ namespace Campfire.Tests
         private const string WeekLine = "Weekly: 55% left, resets Sat 1:30 PM";
         private const string NoWindowLine = "5-hour: 100% left. Starts with your next message";
         private const string CheckLine = "Last good check 12:00 PM";
+        private const string FiveReset = "5-hour reset 3:00 PM";
+        private const string WeekReset = "Weekly reset Sat 1:30 PM";
+        private const string Next = "5-hour starts with your next message";
 
         // ---- Whole model: every field
 
@@ -51,7 +54,7 @@ namespace Campfire.Tests
         {
             const string message = "5-hour limit reached. Weekly still has 55% left";
             ModelIs(ScreenState.Live, null, message, Stage.Exhausted, 4, "0 Red", "0 Red [3h] bright", "55 White [4d]",
-                Lines(message, "5-hour: 0% left, resets 3:00 PM", WeekLine, CheckLine),
+                Lines(FiveReset, WeekReset, CheckLine),
                 new Case().FiveUsed(100).Build(), "5-hour used up");
         }
 
@@ -59,7 +62,7 @@ namespace Campfire.Tests
         {
             const string message = "Weekly limit reached. 5-hour still has 70% left";
             ModelIs(ScreenState.Live, null, message, Stage.Exhausted, 0, "0 Red", "70 White [3h]", "0 Red [4d] bright",
-                Lines(message, FiveLine, "Weekly: 0% left, resets Sat 1:30 PM", CheckLine),
+                Lines(FiveReset, WeekReset, CheckLine),
                 new Case().WeekUsed(100).Build(), "week used up");
         }
 
@@ -89,7 +92,7 @@ namespace Campfire.Tests
             Case c = new Case().TakenAt(Jan(2, 9, 20));
             c.Now = Jan(2, 9, 29, 59);
             ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 4, "55 White", "70 White [1h]", "55 White [3d]",
-                Lines(OnTrack, FiveLine, WeekLine, "Last good check 2:50 PM"), c.Build(), "1 second before the reset");
+                Lines(FiveReset, WeekReset, "Last good check 2:50 PM"), c.Build(), "1 second before the reset");
 
             c.Now = Jan(2, 9, 30);
             ModelIs(ScreenState.Faded, ResetDue, ResetDue, Stage.Low, 4, "55 White", "70 White []", "55 White [3d]",
@@ -99,7 +102,7 @@ namespace Campfire.Tests
         public static void NoFiveHourWindowWholeModel()
         {
             ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 4, "55 White", "100 White []", "55 White [4d]",
-                Lines(OnTrack, NoWindowLine, WeekLine, CheckLine), new Case().NoWindow().Build(), "no window");
+                Lines(Next, WeekReset, CheckLine), new Case().NoWindow().Build(), "no window");
         }
 
         // ---- No numbers: rows 1 to 7
@@ -480,14 +483,14 @@ namespace Campfire.Tests
             c.Five = null;
             const string message = "5-hour has 5% left";
             ModelIs(ScreenState.Live, null, message, Stage.High, 4, "5 Red", "5 Red []", "55 White [4d]",
-                Lines(message, "5-hour: 5% left", WeekLine, CheckLine), c.Build(), "95 used");
+                Lines(WeekReset, CheckLine), c.Build(), "95 used");
 
             c.R.FiveHour.UsedPercent = 0;
             ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 4, "55 White", "100 White []", "55 White [4d]",
-                Lines(OnTrack, NoWindowLine, WeekLine, CheckLine), c.Build(), "0 used: no window is running");
+                Lines(Next, WeekReset, CheckLine), c.Build(), "0 used: no window is running");
 
             c.R.FiveHour.UsedPercent = 0.5;
-            Check.Equal("5-hour: 99% left", HoverLine(c, 1), "0.5 used");
+            Check.Equal(Lines(WeekReset, CheckLine), c.Build().HoverText, "0.5 used");
         }
 
         public static void WeekWithoutResetTimeKeepsItsPercentage()
@@ -497,13 +500,13 @@ namespace Campfire.Tests
             c.Week = null;
             const string message = "Weekly has 5% left";
             ModelIs(ScreenState.Live, null, message, Stage.Low, 1, "5 Red", "70 White [3h]", "5 Red []",
-                Lines(message, FiveLine, "Weekly: 5% left", CheckLine), c.Build(), "95 used");
+                Lines(FiveReset, CheckLine), c.Build(), "95 used");
 
             // Only the 5-hour limit starts with a message.
             c.R.Weekly.UsedPercent = 0;
             c.R.ModelWeekly.Add(Limit("Model A", 0, null));
             ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 7, "70 White", "70 White [3h]", "100 White []",
-                Lines(OnTrack, FiveLine, "Weekly: 100% left", "Model A: 100% left", CheckLine), c.Build(), "0 used");
+                Lines(FiveReset, "Model A: 100% left", CheckLine), c.Build(), "0 used");
         }
 
         public static void UsedUpWithoutResetTimeIsStillBright()
@@ -513,7 +516,7 @@ namespace Campfire.Tests
             c.Five = c.Week = null;
             const string message = "Both limits reached";
             ModelIs(ScreenState.Live, null, message, Stage.Exhausted, 0, "0 Red", "0 Red [] bright", "0 Red [] bright",
-                Lines(message, "5-hour: 0% left", "Weekly: 0% left", CheckLine), c.Build(), "both used up");
+                CheckLine, c.Build(), "both used up");
         }
 
         public static void HourglassNeverShowsMoreThanTheWindow()
@@ -565,40 +568,39 @@ namespace Campfire.Tests
         public static void ReadingTimeDropsSeconds()
         {
             Case c = new Case().TakenAt(Jan(2, 6, 30, 59));
-            Check.Equal(Lines(OnTrack, FiveLine, WeekLine, CheckLine), c.Build().HoverText, "12:00:59 PM");
+            Check.Equal(Lines(FiveReset, WeekReset, CheckLine), c.Build().HoverText, "12:00:59 PM");
         }
 
         public static void ResetTimesRoundToTheMinute()
         {
-            ResetLineIs("Weekly: 55% left, resets Sat 1:30 PM", Jan(5, 7, 59, 59).AddMilliseconds(900));
-            ResetLineIs("Weekly: 55% left, resets Sat 1:30 PM", Jan(5, 8, 0, 29));
-            ResetLineIs("Weekly: 55% left, resets Sat 1:31 PM", Jan(5, 8, 0, 30));
+            ResetLineIs("Weekly reset Sat 1:30 PM", Jan(5, 7, 59, 59).AddMilliseconds(900));
+            ResetLineIs("Weekly reset Sat 1:30 PM", Jan(5, 8, 0, 29));
+            ResetLineIs("Weekly reset Sat 1:31 PM", Jan(5, 8, 0, 30));
 
             Case c = new Case();
             c.R.FiveHour.ResetsAtUtc = c.Five.ResetsAtUtc = Jan(2, 9, 29, 59).AddMilliseconds(900);
-            Check.Equal(FiveLine, HoverLine(c, 1), "5-hour, 2:59:59.9 PM");
+            Check.Equal(FiveReset, HoverLine(c, 0), "5-hour, 2:59:59.9 PM");
         }
 
         public static void ResetTimesAddTheDayByUnroundedDistance()
         {
             // now is 06:31
-            ResetLineIs("Weekly: 55% left, resets 12:01 PM", Jan(3, 6, 30, 59).AddMilliseconds(900));
-            ResetLineIs("Weekly: 55% left, resets Thu 12:01 PM", Jan(3, 6, 31));
-            ResetLineIs("Weekly: 55% left, resets Wed 12:01 PM", Jan(9, 6, 31, 2));             // a date is for the past only
+            ResetLineIs("Weekly reset 12:01 PM", Jan(3, 6, 30, 59).AddMilliseconds(900));
+            ResetLineIs("Weekly reset Thu 12:01 PM", Jan(3, 6, 31));
+            ResetLineIs("Weekly reset Wed 12:01 PM", Jan(9, 6, 31, 2));             // a date is for the past only
         }
 
         public static void ResetAtLocalMidnight()
         {
-            ResetLineIs("Weekly: 55% left, resets Sun 12:00 AM", Jan(5, 18, 30));
-            ResetLineIs("Weekly: 55% left, resets Sun 12:00 AM", Jan(5, 18, 29, 59).AddMilliseconds(900));
+            ResetLineIs("Weekly reset Sun 12:00 AM", Jan(5, 18, 30));
+            ResetLineIs("Weekly reset Sun 12:00 AM", Jan(5, 18, 29, 59).AddMilliseconds(900));
         }
 
         public static void TwentyFourHourClock()
         {
             Case c = new Case();
             c.Culture = Clock24();
-            Check.Equal(Lines(OnTrack, "5-hour: 70% left, resets 15:00", "Weekly: 55% left, resets Sat 13:30",
-                "Last good check 12:00"), c.Build().HoverText, "hover");
+            Check.Equal(Lines("5-hour reset 15:00", "Weekly reset Sat 13:30", "Last good check 12:00"), c.Build().HoverText, "hover");
 
             c.TakenAt(Jan(2, 9));
             c.Now = Jan(2, 9, 21);
@@ -623,8 +625,7 @@ namespace Campfire.Tests
             // .NET rejects "H" alone as a standard format, and reads "y" alone as month and year.
             Case c = new Case().WeekUsed(72);
             c.Culture.DateTimeFormat.ShortTimePattern = "H";
-            Check.Equal(Lines("Weekly may run out Fri, about 1", "5-hour: 70% left, resets 15", "Weekly: 28% left, resets Sat 13",
-                "Last good check 12"), c.Build().HoverText, "time H");
+            Check.Equal(Lines("5-hour reset 15", "Weekly reset Sat 13", "Last good check 12"), c.Build().HoverText, "time H");
             Says("5-hour may run out about 13", new Case { Culture = Culture("H") }.FiveUsed(60), "5-hour forecast");
 
             c = new Case().NoWindow();
@@ -640,7 +641,7 @@ namespace Campfire.Tests
             Case c = new Case().WeekUsed(72);
             c.Culture = MadeUpDays();
             Says("Weekly may run out Fip, about 1 AM", c, "forecast");
-            Check.Equal("Weekly: 28% left, resets Sop 1:30 PM", HoverLine(c, 2), "reset time");
+            Check.Equal("Weekly reset Sop 1:30 PM", HoverLine(c, 1), "reset time");
 
             c = new Case();
             c.Culture = MadeUpDays();
@@ -686,8 +687,7 @@ namespace Campfire.Tests
         {
             Case c = new Case();
             c.Zone = Zone("Eastern Standard Time");                                             // UTC-5 in January
-            Check.Equal(Lines(OnTrack, "5-hour: 70% left, resets 4:30 AM", "Weekly: 55% left, resets Sat 3:00 AM",
-                "Last good check 1:30 AM"), c.Build().HoverText, "hover");
+            Check.Equal(Lines("5-hour reset 4:30 AM", "Weekly reset Sat 3:00 AM", "Last good check 1:30 AM"), c.Build().HoverText, "hover");
             c.WeekUsed(72);
             Says("Weekly may run out Thu, about 2 PM", c, "36.75 h, Thu 2:15 PM");
             c = new Case();
@@ -710,15 +710,97 @@ namespace Campfire.Tests
 
         // ---- Hover text
 
+        public static void LiveHoverGivesOnlyTimesOnA12And24HourClock()
+        {
+            Case c = new Case();
+            Check.Equal(Lines("5-hour reset 3:00 PM", "Weekly reset Sat 1:30 PM", "Last good check 12:00 PM"),
+                c.Build().HoverText, "12-hour");
+            c.Culture = Clock24();
+            Check.Equal(Lines("5-hour reset 15:00", "Weekly reset Sat 13:30", "Last good check 12:00"),
+                c.Build().HoverText, "24-hour");
+        }
+
+        public static void LowUsedUpAndForecastGiveJustTheThreeLines()
+        {
+            Case low = new Case().FiveUsed(95);
+            low.Five = null;
+            var cases = new Dictionary<string, Case>
+            {
+                { "5-hour has 5% left", low },
+                { "Both limits reached", new Case().FiveUsed(100).WeekUsed(100) },
+                { "5-hour may run out about 1:20 PM", new Case().FiveUsed(60) },
+                { "Weekly may run out Fri, about 1 AM", new Case().WeekUsed(72) }
+            };
+            foreach (KeyValuePair<string, Case> row in cases)
+            {
+                ScreenModel m = row.Value.Build();
+                Check.Equal(row.Key, m.Message, "message");
+                Check.Equal(Lines(FiveReset, WeekReset, CheckLine), m.HoverText, row.Key);
+                row.Value.Culture = Clock24();
+                string hover = row.Value.Build().HoverText;
+                Check.Equal(Lines("5-hour reset 15:00", "Weekly reset Sat 13:30", "Last good check 12:00"), hover, row.Key);
+                Check.True(!hover.Contains("%") && !hover.Contains("may run out"), row.Key + ": " + hover);
+            }
+        }
+
+        public static void SignInLineComesFirstWhateverTheLimits()
+        {
+            var cases = new[]
+            {
+                new Case(), new Case().FiveUsed(100).WeekUsed(100), new Case().FiveUsed(80), new Case().WeekUsed(72),
+                new Case { Last = null }
+            };
+            foreach (Case c in cases)
+            {
+                c.R.SignInEndsUtc = Jan(3, 20);
+                Check.Equal(Lines("Sign in again by Friday", FiveReset, WeekReset, CheckLine), c.Build().HoverText, "sign-in");
+                c.Culture = Clock24();
+                Check.Equal(Lines("Sign in again by Friday", "5-hour reset 15:00", "Weekly reset Sat 13:30",
+                    "Last good check 12:00"), c.Build().HoverText, "sign-in, 24-hour");
+            }
+        }
+
+        public static void ProblemLineComesFirstAndReplacesTheLastGoodCheck()
+        {
+            var problems = new Dictionary<CheckOutcome, string>
+            {
+                { CheckOutcome.NoLimits, "No internet. These numbers are from " },
+                { CheckOutcome.Failed, "Can't update. These numbers are from " },
+                { CheckOutcome.TimedOut, "Can't update. These numbers are from " }
+            };
+            foreach (KeyValuePair<CheckOutcome, string> p in problems)
+            {
+                Case c = new Case().Outcome(p.Key);
+                c.R.SignInEndsUtc = Jan(3, 20);                                                  // no second message
+                ScreenModel m = c.Build();
+                ScreenIs(ScreenState.Live, null, p.Value + "12:00 PM", m, p.Key.ToString());
+                Check.Equal(Lines(p.Value + "12:00 PM", FiveReset, WeekReset), m.HoverText, p.Key.ToString());
+                c.Culture = Clock24();
+                Check.Equal(Lines(p.Value + "12:00", "5-hour reset 15:00", "Weekly reset Sat 13:30"),
+                    c.Build().HoverText, p.Key + ", 24-hour");
+            }
+        }
+
+        public static void ResetLinesAreLeftOutWithoutAResetTime()
+        {
+            Case c = new Case().FiveUsed(95);
+            c.R.FiveHour.ResetsAtUtc = c.R.Weekly.ResetsAtUtc = null;
+            c.Five = c.Week = null;
+            Check.Equal(CheckLine, c.Build().HoverText, "neither");
+            c.R.FiveHour = null;
+            c.Culture = Clock24();
+            Check.Equal(Lines(Next, "Last good check 12:00"), c.Build().HoverText, "no window");
+        }
+
         public static void ModelLimitsFollowTheWeekInOrder()
         {
             Case c = new Case();
             c.R.ModelWeekly.Add(Limit("Model A", 20, Jan(5, 8)));
             ScreenModel m = c.Build();
-            Check.Equal(Lines(OnTrack, FiveLine, WeekLine, "Model A: 80% left, resets Sat 1:30 PM", CheckLine), m.HoverText, "one");
+            Check.Equal(Lines(FiveReset, WeekReset, "Model A: 80% left, resets Sat 1:30 PM", CheckLine), m.HoverText, "one");
 
             c.R.ModelWeekly.Insert(0, Limit("Model Z", 99.5, null));
-            Check.Equal(Lines(OnTrack, FiveLine, WeekLine, "Model Z: 1% left", "Model A: 80% left, resets Sat 1:30 PM", CheckLine),
+            Check.Equal(Lines(FiveReset, WeekReset, "Model Z: 1% left", "Model A: 80% left, resets Sat 1:30 PM", CheckLine),
                 c.Build().HoverText, "two, in list order");
         }
 
@@ -727,7 +809,7 @@ namespace Campfire.Tests
             Case c = new Case();
             c.R.ModelWeekly.Add(Limit("Model A", 100, Jan(2, 6, 31)));                          // used up, reset passed just now
             ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 4, "55 White", "70 White [3h]", "55 White [4d]",
-                Lines(OnTrack, FiveLine, WeekLine, "Model A: Reset due, checking", CheckLine), c.Build(), "passed reset");
+                Lines(FiveReset, WeekReset, "Model A: Reset due, checking", CheckLine), c.Build(), "passed reset");
         }
 
         public static void UnnamedModelLimitsAreSkipped()
@@ -736,7 +818,7 @@ namespace Campfire.Tests
             c.R.ModelWeekly.Add(null);
             foreach (string name in new[] { null, "", "  " }) c.R.ModelWeekly.Add(Limit(name, 20, Jan(5, 8)));
             c.R.ModelWeekly.Add(Limit("Model A", 20, Jan(5, 8)));
-            Check.Equal(Lines(OnTrack, FiveLine, WeekLine, "Model A: 80% left, resets Sat 1:30 PM", CheckLine),
+            Check.Equal(Lines(FiveReset, WeekReset, "Model A: 80% left, resets Sat 1:30 PM", CheckLine),
                 c.Build().HoverText, "null and blank");
             c.R.ModelWeekly = null;
             IsBaseResult(c.Build(), "null list");
@@ -1073,7 +1155,7 @@ namespace Campfire.Tests
         private static void IsBaseResult(ScreenModel m, string what)
         {
             ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 4, "55 White", "70 White [3h]", "55 White [4d]",
-                Lines(OnTrack, FiveLine, WeekLine, CheckLine), m, what);
+                Lines(FiveReset, WeekReset, CheckLine), m, what);
         }
 
         private static void HasNoNumbers(ScreenState state, string plate, string message, ScreenModel m, string what)
@@ -1102,16 +1184,16 @@ namespace Campfire.Tests
             Check.Equal(numbers, m.Weekly != null, what + ": has a weekly view");
             Check.Equal(m.State == ScreenState.Live, m.PlateText == null, what + ": PlateText is null");
             Check.True(!string.IsNullOrEmpty(m.Message), what + ": no message");
-            Check.True(m.HoverText != null && m.HoverText.StartsWith(m.Message, StringComparison.Ordinal), what + ": hover starts with the message");
+            Check.True(!string.IsNullOrEmpty(m.HoverText), what + ": no hover text");
+            Check.True(m.State == ScreenState.Live || m.HoverText.StartsWith(m.Message, StringComparison.Ordinal), what + ": hover starts with the message");
             Check.True(!m.HoverText.EndsWith("\n", StringComparison.Ordinal), what + ": hover ends with a line break");
         }
 
-        /// <summary>The message on a live screen, which is also the first line of the hover text.</summary>
+        /// <summary>The message on a live screen.</summary>
         private static void Says(string message, Case c, string what)
         {
             ScreenModel m = c.Build();
             ScreenIs(ScreenState.Live, null, message, m, what);
-            Check.Equal(message, m.HoverText.Split('\n')[0], what + ": first hover line");
         }
 
         private static void LowIs(double fiveUsed, double weekUsed, string message)
@@ -1147,7 +1229,7 @@ namespace Campfire.Tests
             Case c = new Case();
             c.R.Weekly.ResetsAtUtc = weekResets;
             c.Week = null;
-            Check.Equal(line, HoverLine(c, 2), string.Format("reset {0:u}", weekResets));
+            Check.Equal(line, HoverLine(c, 1), string.Format("reset {0:u}", weekResets));
         }
     }
 }

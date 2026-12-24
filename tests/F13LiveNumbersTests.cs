@@ -822,7 +822,7 @@ namespace Campfire.Tests
                     ScreenModel m = r.Model();
                     Check.Equal(ScreenState.Live, m.State, "state after the window");
                     Check.Equal(100, m.FiveHour.Left, "5-hour left after the window");
-                    Check.True(m.HoverText.Contains(NextMessage), "hover after the window: " + m.HoverText);
+                    Check.True(m.HoverText.Contains("5-hour starts with your next message"), "hover after the window: " + m.HoverText);
                     r.NoCheckAt("10:20:30", "20 minutes after the last check");
                     r.Shows("20 minutes after the last check");
                     Check.Equal(ScreenState.Faded, r.Model().State, "state after 20 minutes");
