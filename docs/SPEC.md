@@ -45,14 +45,14 @@ The widget is one small object with no box around it, floating on the wallpaper.
 
 ### The mascot's four expressions
 
-| Stage | 5-hour left | Face and body | Movement |
+| Stage | Left of the lower limit | Face and body | Movement |
 |---|---|---|---|
 | Low use | More than 60% | Sparkling eyes, pink cheeks, open smile, golden marshmallow | Hops |
 | Medium use | 26 to 60% | Relaxed eyes, small smile, fresh marshmallow | Breathes slowly |
 | High use | 1 to 25% | Wide eyes, raised brows, wobbly mouth, sweat, hands to the fire | Shivers |
 | Exhausted | 0% | Slumped, drooping eyes, faded colour, sleep bubble | Snores; the fire is smoke and embers |
 
-If the week runs out first, there are no logs, the fire goes out and the mascot is exhausted, because Claude stops in that case too.
+The face follows whichever limit has less left, so a nearly used week never hides behind a smile (owner, 24 Dec 2026). The fire's size follows only the 5-hour limit, and the logs only the week, so a worried mascot can sit beside a big fire. there are no logs, the fire goes out and the mascot is exhausted, because Claude stops in that case too.
 
 ### Animation
 
@@ -67,9 +67,7 @@ The mascot is a small blocky orange character drawn for this widget and inspired
 
 ### The bottom line
 
-While all is well, the hover text has only the three lines above, and messages 2, 3, 4 and 6 are worked out but not shown (owner, 24 Dec 2026). A problem (1), "Reset due, checking" and the sign-in reminder (5) show as a first line. When the numbers on the campfire are faded, the hover text still gives the percentages.
-
-Only one message applies at a time. The first that applies wins:
+While all is well, the hover text has only the three lines above, and messages 2, 3, 4 and 6 are worked out but not shown (owner, 24 Dec 2026). A problem (1), "Reset due, checking" and the sign-in reminder (5) show as a first line. When the numbers on the campfire are faded, the hover text still gives the percentages.If the week runs out first,Only one message applies at a time. The first that applies wins:
 
 1. Can't update: "No internet. These numbers are from 4:51 PM"
 2. Limit reached: "5-hour limit reached. Weekly still has 55% left"

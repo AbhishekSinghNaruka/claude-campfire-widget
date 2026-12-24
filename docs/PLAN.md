@@ -270,6 +270,7 @@ How F02 to F05 behave where the spec leaves room (their classes are `public stat
 - **F02, lines and dates:** the last usage line and the last result line win. The sign-in end date may be a time with an offset, or Unix seconds or milliseconds. Anything else is null.
 - **F03, numbers:** results stay between 0 and 100. Calculation noise up to 0.000000001 is ignored before rounding down. A value that is not a number throws `ArgumentException`.
 - **F03, hourglass text:** "" when there is no reset time or it has already passed.
+- **F03, stage (changed 24 Dec 2026):** follows the lower of the two limits. The fire already takes its size from the 5-hour limit alone. Sparks and the marshmallow belong to the mascot's stage, so a worried mascot has neither, also beside a big fire.
 - **F04, pace:** the average starts at the reset time minus the window, with 0 used. After an early fall of 5 points or more it starts at that moment, with what was used then. `RunsOutUtc` returns null while it must stay silent (1 hour for the 5-hour limit, 24 hours for the week, counted from that start), when nothing is being used, when the limit is already used up, and when it would last until the reset. `Update` returns new data and doesn't change `old`, which is null on the first check.
 - **F04, rounding:** `Round` works on local time, because India is half an hour off UTC and rounding UTC to the hour would show 1:30. The caller converts first.
 - **F04, same window:** reset times within 5 minutes of each other are the same window. An early fall of 5 points counts as a free reset even if the reset time moved too. The fall is measured from the latest value. `Update` returns null when no window is running.
@@ -319,7 +320,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 |---|---|---|
 | A. First start and sign-in | Widget appears top right → first check says there is no sign-in → **Sign in** button → Claude Code opens your browser → you finish there → the next check shows numbers | F01, F02, F05, F06, F08, F10, F11, F12, F13, F15 |
 | B. Normal check | Timer → Claude Code starts, asks Anthropic, returns the report and closes → percentages and times are kept, the rest is dropped → campfire, message and ring update → reading saved | F01 to F08, F10 to F14 |
-| C. A limit running low | 25% left: amber, worried face, small fire. 10% left: red. The message gives the forecast or the percentage left | F03 to F07, F14 |
+| C. A limit running low | 25% left of either limit: amber number and worried face. A low 5-hour limit also makes the fire small, a low week leaves few logs. 10% left: red | F03 to F07, F14 |
 | D. A limit running out | 0%: smoke and embers, sleeping mascot, bright reset time. If the week runs out there are no logs either | F03, F05, F06, F07, F14 |
 | E. A reset | Reset time passes → "Reset due, checking" → a check straight away → new numbers. A fall of 5 points earlier than expected restarts the forecast | F02, F04, F05, F11, F12, F13 |
 | F. No internet | Report comes back with no limits → old numbers stay, with their time → after 20 minutes it fades → waits grow up to 1 hour → recovers by itself | F02, F05, F08, F10, F11, F12, F13 |
