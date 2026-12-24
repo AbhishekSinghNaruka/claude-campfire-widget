@@ -34,7 +34,7 @@ namespace Campfire
         private CheckResult last;                      // null until this run's first check has ended
         private ForecastMemory five, week;
         private int windowStarts;                      // test 3b: how often a check seemed to start a window
-        private bool started, checking, checkAgain, disposed;
+        private bool started, checking, checkAgain, wokeMeanwhile, disposed;
 
         public event Action Changed;                   // the screen may look different: ask for Model again
         internal event Action CheckEnded;              // after Changed
@@ -118,7 +118,11 @@ namespace Campfire
         {
             if (paused == state.Paused) return;
             state.Paused = paused;
-            if (!paused) state.WokeUtc = AfterLastCheck(clockUtc());
+            if (!paused)
+            {
+                state.WokeUtc = AfterLastCheck(clockUtc());
+                wokeMeanwhile = checking;
+            }
             Plan();
         }
 
@@ -193,8 +197,10 @@ namespace Campfire
             }
             else store.LogError(now, result.Outcome);
 
+            // Sleep probably cut this check off, so waking still asks for one.
+            if (wokeMeanwhile && result.Outcome != CheckOutcome.Ok) state.WokeUtc = AfterLastCheck(now);
             if (checkAgain) state.LastCheckUtc = null;
-            checkAgain = false;
+            wokeMeanwhile = checkAgain = false;
             Raise(Changed);
             Raise(CheckEnded);
             Plan();
