@@ -358,7 +358,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 |---|---|
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
-| 3. Campfire with sample numbers: F06 to F09, F22 | F06 accepted. F08 in review. F22 forest being briefed. F07 and F09 waiting |
+| 3. Campfire with sample numbers: F06 to F09, F22 | F06 accepted. F08 in review. F22 forest building. F07 and F09 waiting |
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
