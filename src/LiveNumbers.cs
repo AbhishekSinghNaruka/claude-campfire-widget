@@ -23,6 +23,10 @@ namespace Campfire
         // window that the first one started could already be over, so the second would prove nothing.
         private static readonly TimeSpan TestShortest = TimeSpan.FromMinutes(2);
         private static readonly TimeSpan TestLongest = TimeSpan.FromHours(4);
+        // How far ahead the reset of a window that a check just started must be.
+        private static readonly TimeSpan NewWindowShortest = TimeSpan.FromMinutes(285);
+        private static readonly TimeSpan NewWindowLongest = TimeSpan.FromMinutes(305);
+        private static readonly TimeSpan SameWindow = TimeSpan.FromMinutes(2);
         private const int StartsNeeded = 2;
 
         private readonly Func<CheckResult> check;
@@ -33,7 +37,9 @@ namespace Campfire
         private readonly TimingState state = new TimingState();
         private CheckResult last;                      // null until this run's first check has ended
         private ForecastMemory five, week;
-        private int windowStarts;                      // test 3b: how often a check seemed to start a window
+        private Reading candidate;                     // test 3b: a check that may have started its window
+        private DateTime? countedReset;                // of the last window that counted as started by a check
+        private int windowStarts;                      // how many counted
         private bool started, checking, checkAgain, wokeMeanwhile, disposed;
 
         public event Action Changed;                   // the screen may look different: ask for Model again
@@ -122,6 +128,7 @@ namespace Campfire
             {
                 state.WokeUtc = AfterLastCheck(clockUtc());
                 wokeMeanwhile = checking;
+                Raise(Changed);                        // the picture may be hours old
             }
             Plan();
         }
@@ -206,23 +213,46 @@ namespace Campfire
             Plan();
         }
 
-        // Test 3b (SPEC.md section 14): does a check start a 5-hour window?
+        // Test 3b (SPEC.md section 14): does a check start a 5-hour window? "No" is final. "Yes" is not:
+        // it can still turn out that the owner had started those windows.
         private void TestWindow(Reading before, bool directlyBefore, Reading reading, DateTime now)
         {
-            if (state.CheckStartsWindow != null || before == null) return;
+            if (state.CheckStartsWindow == false || before == null) return;
             if (!HasWindow(reading))
             {
+                candidate = null;
                 TimeSpan apart = reading.TakenAtUtc - before.TakenAtUtc;
                 if (directlyBefore && !HasWindow(before) && apart >= TestShortest && apart <= TestLongest)
                     Settle(false, now);
             }
-            else if (reading.FiveHour.UsedPercent == 0
-                && (!HasWindow(before) || before.FiveHour.ResetsAtUtc <= reading.TakenAtUtc))
+            else if (state.CheckStartsWindow == null) CountStart(before, reading, now);
+        }
+
+        // A new window counts only if a later check still finds it unused, so that nobody was using Claude.
+        private void CountStart(Reading before, Reading reading, DateTime now)
+        {
+            DateTime reset = reading.FiveHour.ResetsAtUtc.Value;
+            bool unused = reading.FiveHour.UsedPercent == 0;
+            if (candidate != null && unused && IsSameWindow(candidate.FiveHour.ResetsAtUtc, reset))
             {
-                // Once could be the owner, who just started using Claude.
+                if (reading.TakenAtUtc - candidate.TakenAtUtc < TestShortest) return;   // too early to say
+                candidate = null;
+                countedReset = reset;
                 windowStarts++;
                 if (windowStarts >= StartsNeeded) Settle(true, now);
+                return;
             }
+
+            TimeSpan ahead = reset - reading.TakenAtUtc;
+            bool isNew = !HasWindow(before) || before.FiveHour.ResetsAtUtc <= reading.TakenAtUtc;
+            candidate = isNew && unused && ahead >= NewWindowShortest && ahead <= NewWindowLongest
+                && !IsSameWindow(countedReset, reset) ? reading : null;
+        }
+
+        // Two reports can give slightly different reset times for one window.
+        private static bool IsSameWindow(DateTime? a, DateTime b)
+        {
+            return a != null && (a.Value - b).Duration() < SameWindow;
         }
 
         private void Settle(bool starts, DateTime now)
