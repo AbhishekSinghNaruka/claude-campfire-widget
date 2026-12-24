@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -295,6 +296,31 @@ namespace Campfire.Tests
             }
         }
 
+        // Every row: desktop above, left topmost, window between, after a foreground change, was raised.
+        public static void MustGoBackEveryCombination()
+        {
+            for (int i = 0; i < 32; i++)
+            {
+                bool above = (i & 16) != 0, topmost = (i & 8) != 0, between = (i & 4) != 0, change = (i & 2) != 0, before = (i & 1) != 0;
+                bool raised = before;
+                bool back = WidgetWindow.MustGoBack(ref raised, above, topmost, between, change);
+                string what = string.Format("desktopIsAbove {0}, leftTopmost {1}, windowBetween {2}, afterForegroundChange {3}, wasRaised {4}",
+                    above, topmost, between, change, before);
+                Check.Equal(above || topmost || (between && (change || before)), back, "MustGoBack: " + what);
+                Check.Equal(above ? true : between ? false : before, raised, "wasRaised afterwards: " + what);
+            }
+        }
+
+        public static void MustGoBackOnceAfterTheDesktopDrops()
+        {
+            bool raised = false;
+            Check.True(WidgetWindow.MustGoBack(ref raised, true, false, false, false), "desktop raised");
+            Check.True(WidgetWindow.MustGoBack(ref raised, true, false, false, false), "desktop still raised");
+            Check.True(WidgetWindow.MustGoBack(ref raised, false, false, true, false), "desktop dropped, a window between");
+            for (int i = 0; i < 3; i++)
+                Check.True(!WidgetWindow.MustGoBack(ref raised, false, false, true, false), "must not fight over the place every second");
+        }
+
         // Not tested: coming back after Win + D. Windows keeps the desktop below every window, so no
         // program can make that order with its own window.
 
@@ -387,6 +413,22 @@ namespace Campfire.Tests
             }
         }
 
+        public static void TheEdgeTakesNoClicks()
+        {
+            using (Rig r = new Rig())
+            {
+                r.Show(ScreenState.Live);
+                foreach (Point p in new[] { new Point(-2, 60), new Point(162, 60), new Point(80, -2), new Point(80, 122) })
+                {
+                    r.Press(p.X, p.Y);
+                    r.Release();
+                    r.RightPress(p.X, p.Y);
+                    r.RightRelease();
+                    r.ExpectEvents(0, 0, 0, 0, "a press on the edge at " + p);
+                }
+            }
+        }
+
         // ---- Sign in
 
         public static void SignInButton()
@@ -431,6 +473,23 @@ namespace Campfire.Tests
                     r.Show(s);
                     r.ClickAt(new Point(80, 90), 1, 0, s + " state");
                 }
+            }
+        }
+
+        public static void SignInIsDecidedAtThePress()
+        {
+            using (Rig r = new Rig())
+            {
+                r.Show(ScreenState.Live);
+                r.Press(80, 90);
+                r.Show(ScreenState.SignIn);
+                r.Release();
+                r.ExpectEvents(1, 0, 0, 0, "pressed in Live, released in SignIn");
+                r.Reset();
+                r.Press(80, 90);
+                r.Show(ScreenState.Live);
+                r.Release();
+                r.ExpectEvents(1, 0, 0, 0, "pressed on the button, released in Live");
             }
         }
 
@@ -492,6 +551,83 @@ namespace Campfire.Tests
                     r.Release();
                     r.ExpectEvents(0, 0, 0, 1, "a second release");
                 }
+        }
+
+        // The pointer is just inside one screen while the middle of the picture is on the next one.
+        public static void DropUsesTheScreenUnderThePointer()
+        {
+            using (Rig r = new Rig())
+            {
+                Point pointer, grab;
+                IntPtr screen;
+                if (!FindScreenEdge(r.W.Scale, out pointer, out grab, out screen))
+                {
+                    Console.WriteLine("SKIPPED DropUsesTheScreenUnderThePointer: it needs two screens side by side");
+                    return;
+                }
+                r.Show(ScreenState.Live);
+                r.Press(grab.X, grab.Y);
+                r.MoveTo(pointer);
+                double s = r.W.Scale;
+                Rect loose = new Rect(pointer.X - grab.X * s, pointer.Y - grab.Y * s, 160 * s, 120 * s);
+                r.Release();
+                Check.Equal(WidgetWindow.KeepInside(loose, WorkArea(screen)).TopLeft, r.W.Position, "place after a release at " + pointer);
+            }
+        }
+
+        private static bool FindScreenEdge(double s, out Point pointer, out Point grab, out IntPtr screen)
+        {
+            List<IntPtr> screens = new List<IntPtr>();
+            EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero,
+                delegate(IntPtr m, IntPtr dc, IntPtr rect, IntPtr p) { screens.Add(m); return true; }, IntPtr.Zero);
+            foreach (IntPtr m in screens)
+            {
+                RECT b = Info(m).Monitor;
+                for (int i = 1; i < 10; i++)
+                {
+                    int x = b.Left + (b.Right - b.Left) * i / 10, y = b.Top + (b.Bottom - b.Top) * i / 10;
+                    Point[] places = { new Point(b.Left, y), new Point(b.Right - 1, y), new Point(x, b.Top), new Point(x, b.Bottom - 1) };
+                    Point[] grabs = { new Point(156, 60), new Point(4, 60), new Point(80, 116), new Point(80, 4) };
+                    for (int k = 0; k < 4; k++)
+                    {
+                        POINT middle;
+                        middle.X = (int)(places[k].X + (80 - grabs[k].X) * s);
+                        middle.Y = (int)(places[k].Y + (60 - grabs[k].Y) * s);
+                        IntPtr other = MonitorFromPoint(middle, 0);
+                        if (other == IntPtr.Zero || other == m) continue;
+                        pointer = places[k];
+                        grab = grabs[k];
+                        screen = m;
+                        return true;
+                    }
+                }
+            }
+            pointer = grab = new Point();
+            screen = IntPtr.Zero;
+            return false;
+        }
+
+        public static void ReleaseCountsItsOwnPlace()
+        {
+            Rect main = MainWorkArea();
+            Point target = new Point(main.Left + 700, main.Top + 400);
+            using (Rig r = new Rig())
+            {
+                r.Show(ScreenState.Live);
+                r.Press(80, 60);
+                r.MoveTo(target);
+                r.ReleaseAt(37, -21);
+                double s = r.W.Scale;
+                Check.Equal(target + new Vector(37 - 80 * s, -21 - 60 * s), r.W.Position, "place after a release beside the last move");
+                r.ExpectEvents(0, 0, 0, 1, "that release");
+            }
+            using (Rig r = new Rig())
+            {
+                r.Show(ScreenState.Live);
+                r.Press(80, 60);
+                r.ReleaseAt(Math.Floor(4 * r.W.Scale) + 1, 0);
+                r.ExpectEvents(0, 0, 0, 1, "a release past 4 units without a move before it");
+            }
         }
 
         public static void LosingTheMouseEndsADrag()
@@ -575,6 +711,28 @@ namespace Campfire.Tests
             }
         }
 
+        public static void RightPressIsForgotten()
+        {
+            using (Rig r = new Rig())
+            {
+                r.Show(ScreenState.Live);
+                r.RightPress(80, 60);
+                SendMessage(r.Handle, 0x02A3, IntPtr.Zero, IntPtr.Zero);      // WM_MOUSELEAVE
+                r.RightRelease();
+                r.ExpectEvents(0, 0, 0, 0, "a right release after the pointer had left");
+                r.RightPress(80, 60);
+                r.RightRelease();
+                r.ExpectEvents(0, 0, 1, 0, "the next right click");
+
+                r.Reset();
+                r.RightPress(80, 60);
+                r.Press(80, 60);
+                r.Release();
+                r.RightRelease();
+                r.ExpectEvents(1, 0, 0, 0, "a left click during a right press");
+            }
+        }
+
         // ---- Scaling
 
         public static void ScalingChangesSizeAndLimits()
@@ -645,6 +803,48 @@ namespace Campfire.Tests
             }
         }
 
+        public static void DragLimitUsesTheScaleAtThePress()
+        {
+            using (Rig r = new Rig())
+            {
+                r.Show(ScreenState.Live);
+                r.SendDpi(96);
+                r.Press(80, 60);
+                r.SendDpi(144);
+                r.MoveBy(5, 0);
+                Check.Equal(r.Pointer - new Vector(120, 90), r.W.Position, "5 pixels, pressed at scale 1: a drag");
+            }
+            using (Rig r = new Rig())
+            {
+                r.Show(ScreenState.Live);
+                r.SendDpi(144);
+                r.Press(80, 60);
+                r.SendDpi(96);
+                r.MoveBy(5, 0);
+                r.Release();
+                r.ExpectEvents(1, 0, 0, 0, "5 pixels, pressed at scale 1.5");
+            }
+        }
+
+        // Two screens that each push the window to the other would otherwise swing it back and forth.
+        public static void OneScalingCorrectionForEachMove()
+        {
+            using (Rig r = new Rig())
+            {
+                r.Show(ScreenState.Live);
+                r.SendDpi(96);
+                r.Press(100, 60);
+                r.MoveBy(200, 100);
+                r.SendDpi(144);
+                Point corrected = r.Pointer - new Vector(150, 90);
+                Check.Equal(corrected, r.W.Position, "place after the first change");
+                r.SendDpi(96);
+                Check.Equal(corrected, r.W.Position, "place after a second change without a move");
+                r.MoveBy(10, 10);
+                Check.Equal(r.Pointer - new Vector(100, 60), r.W.Position, "place after the next move");
+            }
+        }
+
         // ---- Screens
 
         public static void ScreenChangesSettleIntoOneEvent()
@@ -670,6 +870,22 @@ namespace Campfire.Tests
                 Pump(700);
                 Check.Equal(1, r.Screens, "ScreensChanged after three changes in a row");
                 r.ExpectEvents(0, 0, 0, 0, "a screen change");
+            }
+        }
+
+        public static void ScreenChangeWaitsForTheButton()
+        {
+            using (Rig r = new Rig())
+            {
+                r.Show(ScreenState.Live);
+                r.Press(80, 60);
+                r.SendDisplayChange();
+                Pump(900);
+                Check.Equal(0, r.Screens, "ScreensChanged while the button is down");
+                Check.Equal(Away, r.W.Position, "place while the button is down");
+                r.Release();
+                r.ExpectEvents(1, 0, 0, 0, "the release");
+                Check.True(WaitFor(() => r.Screens > 0, 2500), "no ScreensChanged after the release");
             }
         }
 
@@ -721,9 +937,27 @@ namespace Campfire.Tests
                 Pump(1200);                     // longer than the guard and the screen timer
                 r.ExpectEvents(0, 0, 0, 0, "Dispose");
                 Check.Equal(0, r.Screens, "ScreensChanged after Dispose");
+                Check.Equal(0, r.Closes, "Closed after Dispose");
                 int left = 0;
                 EnumThreadWindows(GetCurrentThreadId(), delegate(IntPtr h, IntPtr p) { if (IsWindowVisible(h)) left++; return true; }, IntPtr.Zero);
                 Check.Equal(0, left, "visible windows left after Dispose");
+            }
+        }
+
+        public static void ClosedByAnother()
+        {
+            using (Rig r = new Rig())
+            {
+                r.Show(ScreenState.Live);
+                IntPtr old = r.Handle;
+                PostMessage(old, 0x0010, IntPtr.Zero, IntPtr.Zero);     // WM_CLOSE
+                Check.True(WaitFor(() => r.Closes > 0, 2500), "no Closed after WM_CLOSE");
+                Check.Equal(IntPtr.Zero, r.Handle, "Handle after Closed");
+                Check.True(!IsWindow(old), "the window still exists after Closed");
+                r.W.Dispose();
+                Pump(100);
+                Check.Equal(1, r.Closes, "Closed, with a Dispose after it");
+                r.ExpectEvents(0, 0, 0, 0, "WM_CLOSE");
             }
         }
 
@@ -732,7 +966,7 @@ namespace Campfire.Tests
         private sealed class Rig : IDisposable
         {
             public readonly WidgetWindow W;
-            public int Clicks, SignIns, Moves, Screens;
+            public int Clicks, SignIns, Moves, Screens, Closes;
             public readonly List<Point> Menus = new List<Point>();
             public Point MovedAt, Pointer;      // screen pixels
             public Vector FromPress;
@@ -752,6 +986,7 @@ namespace Campfire.Tests
                     W.MenuRequested += delegate(Point p) { Menus.Add(p); };
                     W.Moved += delegate { Moves++; MovedAt = W.Position; };
                     W.ScreensChanged += delegate { Screens++; };
+                    W.Closed += delegate { Closes++; };
                     if (away) W.Position = Away;
                 }
                 catch
@@ -783,6 +1018,12 @@ namespace Campfire.Tests
             public void PressAgain(double x, double y) { Down(0x0203, 1, x, y); }     // WM_LBUTTONDBLCLK
             public void RightPress(double x, double y) { Down(0x0204, 2, x, y); }
             public void Release() { buttons &= ~1; Send(0x0202); }
+            public void ReleaseAt(double x, double y)       // beside the last move, without a move message
+            {
+                Pointer += new Vector(x, y);
+                Release();
+            }
+
             public void RightRelease() { buttons &= ~2; Send(0x0205); }
 
             private void Down(int message, int button, double x, double y)
@@ -883,7 +1124,8 @@ namespace Campfire.Tests
             // Waits a little, because another program may open a window at this moment.
             public void OnTheDesktop(string what)
             {
-                Check.True(WaitFor(() => NextVisibleBelow(Handle) == Desktop(), 3000), "the next visible window below is not the desktop " + what);
+                if (!WaitFor(() => NextVisibleBelow(Handle) == Desktop(), 3000))
+                    throw new Exception("the next visible window below is not the desktop " + what + ". In between: " + Between(Handle));
                 NotInFront("placing it " + what);
             }
         }
@@ -936,6 +1178,21 @@ namespace Campfire.Tests
             return h;
         }
 
+        // Class names only: a title could show what the owner is doing.
+        private static string Between(IntPtr h)
+        {
+            StringBuilder all = new StringBuilder();
+            IntPtr desktop = Desktop();
+            while ((h = NextVisibleBelow(h)) != IntPtr.Zero)
+            {
+                if (h == desktop) return all.ToString();
+                StringBuilder name = new StringBuilder(256);
+                GetClassName(h, name, name.Capacity);
+                all.Append('[').Append(name).Append("] ");
+            }
+            return all + "and the desktop is not below at all";
+        }
+
         private static bool IsTopmost(IntPtr h) { return (GetWindowLongPtr(h, -20).ToInt64() & 8) != 0; }
 
         private static void Restack(IntPtr h, IntPtr after) { SetWindowPos(h, after, 0, 0, 0, 0, 0x0013); }   // no size, move or focus
@@ -957,10 +1214,16 @@ namespace Campfire.Tests
 
         private static Rect WorkArea(IntPtr monitor)
         {
+            RECT w = Info(monitor).Work;
+            return new Rect(w.Left, w.Top, w.Right - w.Left, w.Bottom - w.Top);
+        }
+
+        private static MONITORINFO Info(IntPtr monitor)
+        {
             MONITORINFO info = new MONITORINFO();
             info.Size = Marshal.SizeOf(typeof(MONITORINFO));
             Check.True(GetMonitorInfo(monitor, ref info), "GetMonitorInfo failed");
-            return new Rect(info.Work.Left, info.Work.Top, info.Work.Right - info.Work.Left, info.Work.Bottom - info.Work.Top);
+            return info;
         }
 
         // ---- Windows
@@ -979,6 +1242,8 @@ namespace Campfire.Tests
 
         [DllImport("user32.dll")] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessage(IntPtr h, int message, IntPtr w, IntPtr l);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool PostMessage(IntPtr h, int message, IntPtr w, IntPtr l);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, StringBuilder name, int size);
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr h, int index);
         [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr h, uint which);
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, out RECT r);
