@@ -34,6 +34,7 @@ namespace Campfire
         private string hoverText = "";
         private bool shown;
         private bool alwaysOnTop;
+        private bool wasRaised;                        // the desktop was above the widget, and may drop back
 
         // The guard. The delegate stays in a field, or it would be garbage collected while Windows still calls it.
         private readonly Native.WinEventProc foregroundChanged;
@@ -42,6 +43,7 @@ namespace Campfire
 
         // The mouse
         private bool pressed, dragging, rightPressed;
+        private bool pressedSignIn;                    // the press was on the Sign in button
         private Point pressedAt;                       // pixels
         private Point grabbed;                         // units from the picture's corner
         private double pressScale;
@@ -66,6 +68,7 @@ namespace Campfire
         public event Action<Point> MenuRequested;
         public event Action Moved;
         public event Action ScreensChanged;
+        public event Action Closed;                    // something other than Dispose closed the window
 
         public WidgetWindow(FrameworkElement picture, Rect signInArea)
         {
@@ -101,7 +104,7 @@ namespace Campfire
             foregroundChanged = OnForegroundChanged;
 
             source.AddHook(OnMessage);
-            source.Disposed += delegate { Dispose(); };    // also when something else closes the window
+            source.Disposed += delegate { OnSourceClosed(); };
             MoveToStart();
         }
 
@@ -135,6 +138,7 @@ namespace Campfire
             {
                 if (disposed || alwaysOnTop == value) return;
                 alwaysOnTop = value;
+                if (value) wasRaised = false;
                 PutInOrder();
             }
         }
@@ -182,6 +186,13 @@ namespace Campfire
             holder.Children.Clear();                   // the picture can be used again
             handle = IntPtr.Zero;
             source.Dispose();
+        }
+
+        private void OnSourceClosed()
+        {
+            if (disposed) return;                      // the app's own Dispose
+            Dispose();
+            Raise(Closed);
         }
 
         // ---- Pure functions ----
@@ -255,9 +266,13 @@ namespace Campfire
         private void PutAboveDesktop(IntPtr desktop)
         {
             if (IsTopmost(handle)) Native.SetWindowPos(handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0, InPlace);
-            IntPtr above = Native.GetWindow(desktop, Native.GW_HWNDPREV);
-            if (above == handle) return;
-            Native.SetWindowPos(handle, above == IntPtr.Zero ? Native.HWND_TOP : above, 0, 0, 0, 0, InPlace);
+            // The window found can move before SetWindowPos uses it, so look again until the widget is in place.
+            for (int i = 0; i < 5; i++)
+            {
+                IntPtr above = Native.GetWindow(desktop, Native.GW_HWNDPREV);
+                if (above == handle) return;
+                Native.SetWindowPos(handle, above == IntPtr.Zero ? Native.HWND_TOP : above, 0, 0, 0, 0, InPlace);
+            }
         }
 
         private void PutInOrder()
@@ -305,7 +320,20 @@ namespace Campfire
             bool desktopIsAbove = below != desktop;
             // Being put above a topmost desktop makes the widget topmost too. That must not outlast the desktop's turn.
             bool leftTopmost = IsTopmost(handle) && !IsTopmost(desktop);
-            if (desktopIsAbove || leftTopmost || (windowBetween && afterForegroundChange)) PutAboveDesktop(desktop);
+            if (MustGoBack(ref wasRaised, desktopIsAbove, leftTopmost, windowBetween, afterForegroundChange))
+                PutAboveDesktop(desktop);
+        }
+
+        // Must the widget go back to its place directly above the desktop? A window in between normally counts only
+        // after a foreground change, so that two programs can't fight every second. But a raised desktop took the
+        // widget up with it and can drop back without a foreground change, so that allows it once more.
+        internal static bool MustGoBack(ref bool wasRaised, bool desktopIsAbove, bool leftTopmost, bool windowBetween,
+            bool afterForegroundChange)
+        {
+            bool result = desktopIsAbove || leftTopmost || (windowBetween && (afterForegroundChange || wasRaised));
+            if (desktopIsAbove) wasRaised = true;
+            else if (windowBetween) wasRaised = false;
+            return result;
         }
 
         private void OnForegroundChanged(IntPtr hook, uint what, IntPtr window, int objectId, int childId, uint thread, uint time)
@@ -423,6 +451,7 @@ namespace Campfire
             pressedAt = place;
             pressScale = scale;
             grabbed = ToUnits(place);
+            pressedSignIn = state == ScreenState.SignIn && signInArea.Contains(grabbed);
             Native.SetCapture(handle);
             BlockHover();
         }
@@ -468,7 +497,7 @@ namespace Campfire
             }
             else if (released)
             {
-                Raise(state == ScreenState.SignIn && signInArea.Contains(grabbed) ? SignInRequested : Clicked);
+                Raise(pressedSignIn && state == ScreenState.SignIn ? SignInRequested : Clicked);
             }
         }
 
@@ -499,6 +528,7 @@ namespace Campfire
         private void OnLeave()
         {
             pointerOnPicture = false;
+            rightPressed = false;
             hoverDelay.Stop();
             hoverDue = false;
             if (!pressed) hoverBlocked = false;
