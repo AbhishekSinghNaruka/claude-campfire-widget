@@ -82,7 +82,7 @@ namespace Campfire.Tests
                 if (!ok) c.Last = null;
                 c.Now = Jan(2, 6, 51);
                 const string message = "These numbers are from 12:00 PM";
-                ModelIs(ScreenState.Faded, "From 12:00 PM", message, Stage.Low, 4, "55 White", "70 White [3h]", "55 White [4d]",
+                ModelIs(ScreenState.Faded, "From 12:00 PM", message, Stage.Medium, 4, "55 White", "70 White [3h]", "55 White [4d]",
                     Lines(message, FiveLine, WeekLine, CheckLine), c.Build(), ok ? "last Ok" : "last null");
             }
         }
@@ -91,17 +91,17 @@ namespace Campfire.Tests
         {
             Case c = new Case().TakenAt(Jan(2, 9, 20));
             c.Now = Jan(2, 9, 29, 59);
-            ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 4, "55 White", "70 White [1h]", "55 White [3d]",
+            ModelIs(ScreenState.Live, null, OnTrack, Stage.Medium, 4, "55 White", "70 White [1h]", "55 White [3d]",
                 Lines(FiveReset, WeekReset, "Last good check 2:50 PM"), c.Build(), "1 second before the reset");
 
             c.Now = Jan(2, 9, 30);
-            ModelIs(ScreenState.Faded, ResetDue, ResetDue, Stage.Low, 4, "55 White", "70 White []", "55 White [3d]",
+            ModelIs(ScreenState.Faded, ResetDue, ResetDue, Stage.Medium, 4, "55 White", "70 White []", "55 White [3d]",
                 Lines(ResetDue, "5-hour: Reset due, checking", WeekLine, "Last good check 2:50 PM"), c.Build(), "at the reset");
         }
 
         public static void NoFiveHourWindowWholeModel()
         {
-            ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 4, "55 White", "100 White []", "55 White [4d]",
+            ModelIs(ScreenState.Live, null, OnTrack, Stage.Medium, 4, "55 White", "100 White []", "55 White [4d]",
                 Lines(Next, WeekReset, CheckLine), new Case().NoWindow().Build(), "no window");
         }
 
@@ -486,7 +486,7 @@ namespace Campfire.Tests
                 Lines(WeekReset, CheckLine), c.Build(), "95 used");
 
             c.R.FiveHour.UsedPercent = 0;
-            ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 4, "55 White", "100 White []", "55 White [4d]",
+            ModelIs(ScreenState.Live, null, OnTrack, Stage.Medium, 4, "55 White", "100 White []", "55 White [4d]",
                 Lines(Next, WeekReset, CheckLine), c.Build(), "0 used: no window is running");
 
             c.R.FiveHour.UsedPercent = 0.5;
@@ -499,7 +499,7 @@ namespace Campfire.Tests
             c.R.Weekly.ResetsAtUtc = null;
             c.Week = null;
             const string message = "Weekly has 5% left";
-            ModelIs(ScreenState.Live, null, message, Stage.Low, 1, "5 Red", "70 White [3h]", "5 Red []",
+            ModelIs(ScreenState.Live, null, message, Stage.High, 1, "5 Red", "70 White [3h]", "5 Red []",
                 Lines(FiveReset, CheckLine), c.Build(), "95 used");
 
             // Only the 5-hour limit starts with a message.
@@ -710,6 +710,15 @@ namespace Campfire.Tests
 
         // ---- Hover text
 
+        public static void NearlyUsedWeekWorriesTheMascotButNotTheFire()
+        {
+            ScreenModel m = new Case().FiveUsed(49).WeekUsed(84).Build();
+            Check.Equal(Stage.High, m.Stage, "stage");
+            Check.Equal(2, m.Logs, "logs");
+            foreach (double week in new[] { 0.0, 45, 84 })                              // the fire follows this
+                Check.Equal(51, new Case().FiveUsed(49).WeekUsed(week).Build().FiveHour.Left, "5-hour left");
+        }
+
         public static void LiveHoverGivesOnlyTimesOnA12And24HourClock()
         {
             Case c = new Case();
@@ -808,7 +817,7 @@ namespace Campfire.Tests
         {
             Case c = new Case();
             c.R.ModelWeekly.Add(Limit("Model A", 100, Jan(2, 6, 31)));                          // used up, reset passed just now
-            ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 4, "55 White", "70 White [3h]", "55 White [4d]",
+            ModelIs(ScreenState.Live, null, OnTrack, Stage.Medium, 4, "55 White", "70 White [3h]", "55 White [4d]",
                 Lines(FiveReset, WeekReset, "Model A: Reset due, checking", CheckLine), c.Build(), "passed reset");
         }
 
@@ -1154,7 +1163,7 @@ namespace Campfire.Tests
 
         private static void IsBaseResult(ScreenModel m, string what)
         {
-            ModelIs(ScreenState.Live, null, OnTrack, Stage.Low, 4, "55 White", "70 White [3h]", "55 White [4d]",
+            ModelIs(ScreenState.Live, null, OnTrack, Stage.Medium, 4, "55 White", "70 White [3h]", "55 White [4d]",
                 Lines(FiveReset, WeekReset, CheckLine), m, what);
         }
 
