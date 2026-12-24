@@ -40,20 +40,19 @@ namespace Campfire
             DateTime last = state.LastCheckUtc.Value;
 
             // Comes first: with the clock set back, even a new click would look older than the last check.
-            if (last > nowUtc + ClockSlack) return nowUtc;
+            if (last - nowUtc > ClockSlack) return nowUtc;
 
-            DateTime floor = last + Shortest;
+            DateTime floor = Plus(last, Shortest);
 
             // Test 3b failed: an automatic check would start a window. A click must still work,
             // or the widget could never notice that Claude is in use again.
-            if (state.CheckStartsWindow == true && state.LastOutcome == CheckOutcome.Ok
-                && !WindowRuns(state.LastGood, nowUtc))
+            if (state.CheckStartsWindow == true && state.LastGood != null && !WindowRuns(state.LastGood, nowUtc))
             {
                 if (!(state.AskedUtc > last)) return null;
                 return Later(Later(state.AskedUtc.Value, floor), nowUtc);
             }
 
-            DateTime next = last + Wait(state);
+            DateTime next = Plus(last, Wait(state));
             if (state.AskedUtc > last) next = Earlier(next, state.AskedUtc.Value);
             if (state.WokeUtc > last) next = Earlier(next, state.WokeUtc.Value);
             if (state.LastGood != null)
@@ -111,13 +110,19 @@ namespace Campfire
         private static DateTime AtReset(DateTime next, Limit limit, DateTime takenUtc, DateTime last)
         {
             if (limit == null || !(limit.ResetsAtUtc > takenUtc)) return next;
-            DateTime due = limit.ResetsAtUtc.Value + AfterReset;
+            DateTime due = Plus(limit.ResetsAtUtc.Value, AfterReset);
             return due > last ? Earlier(next, due) : next;
         }
 
         private static bool WindowRuns(Reading reading, DateTime nowUtc)
         {
-            return reading != null && reading.FiveHour != null && reading.FiveHour.ResetsAtUtc > nowUtc;
+            return reading.FiveHour != null && reading.FiveHour.ResetsAtUtc > nowUtc;
+        }
+
+        // Stops at the last possible time instead of throwing.
+        private static DateTime Plus(DateTime time, TimeSpan add)
+        {
+            return DateTime.MaxValue - time > add ? time + add : DateTime.MaxValue;
         }
 
         private static DateTime Earlier(DateTime a, DateTime b) { return a < b ? a : b; }
