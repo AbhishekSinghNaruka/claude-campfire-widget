@@ -23,7 +23,7 @@ namespace Campfire.Tests
     /// The menu is never opened: its items are clicked with PerformClick. The mouse is played with messages
     /// to the widget's own window, which is moved far off the screen as soon as it exists.
     /// Not covered here, because they need the screen or the owner: how the menu looks, opens and closes,
-    /// the message box without --sample, and memory and processor use (tests/checks/f09-run.ps1).
+    /// the start without --sample (the live widget, F13), and memory and processor use (tests/checks/f09-run.ps1).
     /// Failed and TimedOut give the same screen, so which of the two a sample uses can't be seen from outside.
     /// </summary>
     public static class F09SampleModeTests
