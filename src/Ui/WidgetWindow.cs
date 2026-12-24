@@ -34,6 +34,7 @@ namespace Campfire
         private string hoverText = "";
         private bool shown;
         private bool alwaysOnTop;
+        private bool wasRaised;                        // the desktop was above the widget, and may drop back
 
         // The guard. The delegate stays in a field, or it would be garbage collected while Windows still calls it.
         private readonly Native.WinEventProc foregroundChanged;
@@ -135,6 +136,7 @@ namespace Campfire
             {
                 if (disposed || alwaysOnTop == value) return;
                 alwaysOnTop = value;
+                if (value) wasRaised = false;
                 PutInOrder();
             }
         }
@@ -305,7 +307,20 @@ namespace Campfire
             bool desktopIsAbove = below != desktop;
             // Being put above a topmost desktop makes the widget topmost too. That must not outlast the desktop's turn.
             bool leftTopmost = IsTopmost(handle) && !IsTopmost(desktop);
-            if (desktopIsAbove || leftTopmost || (windowBetween && afterForegroundChange)) PutAboveDesktop(desktop);
+            if (MustGoBack(ref wasRaised, desktopIsAbove, leftTopmost, windowBetween, afterForegroundChange))
+                PutAboveDesktop(desktop);
+        }
+
+        // Must the widget go back to its place directly above the desktop? A window in between normally counts only
+        // after a foreground change, so that two programs can't fight every second. But a raised desktop took the
+        // widget up with it and can drop back without a foreground change, so that allows it once more.
+        internal static bool MustGoBack(ref bool wasRaised, bool desktopIsAbove, bool leftTopmost, bool windowBetween,
+            bool afterForegroundChange)
+        {
+            bool result = desktopIsAbove || leftTopmost || (windowBetween && (afterForegroundChange || wasRaised));
+            if (desktopIsAbove) wasRaised = true;
+            else if (windowBetween) wasRaised = false;
+            return result;
         }
 
         private void OnForegroundChanged(IntPtr hook, uint what, IntPtr window, int objectId, int childId, uint thread, uint time)
