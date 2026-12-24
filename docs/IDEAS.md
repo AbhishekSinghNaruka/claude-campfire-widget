@@ -4,17 +4,25 @@ New ideas for Claude Campfire, in one place. Nothing here is built until the own
 
 **Status words:** idea, chosen (the owner wants it, not planned yet), planned (in PLAN.md), dropped.
 
-## Chosen, to be planned next
+## Chosen
 
 | # | Idea | Added | Status | Notes |
 |---|---|---|---|---|
-| I1 | Forest clearing under and behind the campfire, with stars and a moon at night | 24 Dec 2026 | chosen | [Picture of all four moods](backgrounds/forest-moods.png). Still open: when night starts and ends |
+| I1 | Forest clearing under and behind the campfire, with stars and a moon at night | 24 Dec 2026 | planned | F22 in PLAN.md. [Picture of all four moods](backgrounds/forest-moods.png) |
 
 ## Future ideas
 
 | # | Idea | Added | Status | Notes |
 |---|---|---|---|---|
 | I2 | An option to cycle through several animations and backgrounds | 24 Dec 2026 | idea | Four backgrounds are saved for it: [Soft meadow, Pixel grass, Little window, Fading sky](backgrounds/saved-backgrounds.png). Little window has a box, which the spec doesn't allow today. To decide later: change by hand, by itself, or both |
+
+## Revisit later
+
+Quick decisions that are good enough to build with now. The owner wants to look at each one again.
+
+| # | Decision for now | Decided | Why look again |
+|---|---|---|---|
+| R1 | Night runs from 6 PM to 6 AM on the laptop's clock | 24 Dec 2026 | The real sunset moves through the year. Fixed hours, hours you can set, or following the Windows dark theme are all possible |
 
 To see the backgrounds move, open [backgrounds.html](backgrounds/backgrounds.html) in a browser.
 

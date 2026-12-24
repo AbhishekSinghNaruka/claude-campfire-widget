@@ -36,6 +36,7 @@ The widget is one small object with no box around it, floating on the wallpaper.
 - **Reset times:** on a second line under each percentage, with an hourglass icon: hours for the 5-hour limit (4h), days for the week (6d). They round up, so 1h means the last hour and 1d the last day. The icon and time turn bright white when that limit is used up.
 - **Fire size:** the 5-hour limit left.
 - **Logs:** the week left, in 7 logs. Each is one seventh of the limit, and a part-used log still shows.
+- **Ground and sky:** the campfire stands in a small forest clearing: grass, earth, stones, a mushroom and pine trees. By day there is a cloud. At night there are stars, a moon and warm firelight on the ground, which shrinks with the fire. Night is 6 PM to 6 AM on your laptop's clock. The wallpaper still shows all around it, and nothing in the ground or sky moves or means anything. (Chosen 24 December 2026.)
 - **On hover:** exact reset times and the message described under "The bottom line".
 - **Percentage:** what is **left**, because these objects run down as you use Claude. Claude's own meter shows what is used, so 16% there is 84% here.
 - **Number colour:** white, amber at 25% left, red at 10% left. The object changes too, so colour is never the only clue.
