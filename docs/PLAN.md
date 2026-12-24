@@ -283,7 +283,8 @@ How F02 to F05 behave where the spec leaves room (their classes are `public stat
 How F06 to F08 share the screen:
 
 - **F07, motion:** `CampfireMotion` is an object with one timer. All parts of a stage move on the same few frames, 4.7 to 6 a second, because one redraw costs 2.5 to 3.1 ms and the limit is 20 ms a second. That gives a stepped look, which the owner judges at the end of step 3. The app calls `Stop` before it closes the window.
-- **F09, render mode:** the app sets `RenderOptions.ProcessRenderMode = SoftwareOnly` before it makes a window. Without it the widget uses about 68 MB, over the limit of 60; with it 51 to 53 MB, at the same processor cost at 100% scaling. At 200% motion then costs 21 to 26 ms a second instead of 16 to 18.
+- **F09, render mode:** the app sets `RenderOptions.ProcessRenderMode = SoftwareOnly` before it makes a window. Without it the widget uses about 75 MB of private memory, over the limit of 60; with it 50 to 54 MB, at the same processor cost at 100% scaling. At 200% motion then costs 21 to 26 ms a second instead of 16 to 18.
+- **Memory** is judged by private memory, which is what the widget itself needs. The working set also counts Windows files shared with other programs, and passes 60 MB (about 61) once the menu has been opened. Task Manager shows 12 to 14 MB.
 - **F22, night:** `ScreenRules.Build` sets `ScreenModel.IsNight` in every state, from the local time: true from 18:00 up to 06:00. Only the picture uses it. The hours are on the owner's "revisit later" list in `docs/IDEAS.md`, so they stay in one place in the code.
 - **F06 draws everything you see**, always as one picture of 160 × 120 units: scene, plate, numbers, hourglasses, `PlateText`, the Sign in button's look, and the faded look. `CampfireView` is a `FrameworkElement`, and its read-only `SignInArea` says where the button is. It also offers the parts that move, so F07 can move them without redrawing.
 - **F08 doesn't know `CampfireView`.** It holds any picture of that size, so both can be built at the same time. It has 4 clear units around the picture for the soft shadow. The widget's position always means the corner of the 160 × 120 picture.
@@ -361,7 +362,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 |---|---|
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
-| 3. Campfire with sample numbers: F06 to F09, F22 | F06 accepted. F08 accepted; its checks by eye (Win + D, two screens, scaling, Explorer restart) wait for the owner at the end of the step. F22 forest accepted. F07 building. F09 building |
+| 3. Campfire with sample numbers: F06 to F09, F22 | All accepted by the orchestrator on 24 December 2026. **Stopped here:** the owner tries it on the wallpaper. Still to check by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
 | 4. Real numbers: F10 to F13 | Waiting |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
