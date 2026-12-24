@@ -1,4 +1,7 @@
 # Checks the source against the privacy rules, then builds and runs the tests.
+# The tests open windows, so they run on an invisible desktop. With -OnScreen they run on the real one, which
+# flickers for a few minutes but also covers the test that needs the real wallpaper.
+param([switch]$OnScreen)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $net = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -26,5 +29,8 @@ $options += 'WindowsBase', 'PresentationCore', 'PresentationFramework', 'System.
 & "$net\csc.exe" $options $src $tests
 if ($LASTEXITCODE -ne 0) { Write-Host 'TEST BUILD FAILED'; exit 1 }
 
-& "$out\CampfireTests.exe" (Join-Path $root 'tests\samples')
-exit $LASTEXITCODE
+$program = "$out\CampfireTests.exe"
+$samples = Join-Path $root 'tests\samples'
+if ($OnScreen) { & $program $samples; exit $LASTEXITCODE }
+. (Join-Path $root 'tests\hidden-desktop.ps1')
+exit [CampfireTools.HiddenDesktop]::Run("`"$program`" `"$samples`"")
