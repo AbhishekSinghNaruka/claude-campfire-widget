@@ -304,6 +304,7 @@ How F10 to F13 behave:
 
 - **F13, test 3b** uses the ordinary checks. Two in a row without a window: a check doesn't start one. A new window that is still at exactly 0 used a few minutes later, twice: it does, because nobody was using Claude. Two later checks without a window overturn a "does". Without a window means within one run of the widget, 2 minutes to 4 hours apart.
 - **F13, known limits:** if test 3b says "does", a weekly reset without a window shows "Reset due, checking" until a click, and a new window is noticed after a click. Look at both again if that is the answer. If the clock is set back while offline, an old reading can look live again for up to 20 minutes.
+- **Step 4, tested with the real program:** same numbers and reset times as Claude's own report; closes in 0.3 seconds during a check and leaves nothing running; no internet with an old reading, with none, and back; an empty profile shows Sign in. About 1.4% of one processor core and 56 MB. Measure processor cycles, not `TotalProcessorTime`: that counts in 15.6 ms steps and showed up to four times too much, for sample mode too. Not tested: a real sign-in, real sleep and lock, a full day, the answer of test 3b.
 - **F13, when a check does start one:** after the window ends, the screen says 100% and "Starts with your next message", and it still fades after 20 minutes, so an old number never looks live.
 - **F13, the program:** no arguments starts the live widget, `--sample` the sample one. Until F17 the live menu has only Check now, Sign in and Quit.
 
@@ -378,7 +379,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
-| 4. Real numbers: F10 to F13 | All accepted. Testing the whole step |
+| 4. Real numbers: F10 to F13 | All accepted and tested together. Waiting for the owner to try it and say yes to `main` |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
 
