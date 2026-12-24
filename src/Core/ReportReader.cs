@@ -21,9 +21,11 @@ namespace Campfire
             if (text.Length == 0) return Without(CheckOutcome.Failed);
 
             Dictionary<string, object> usageLine, resultLine;
-            FindLines(text, out usageLine, out resultLine);
+            bool signedOut;
+            FindLines(text, out usageLine, out resultLine, out signedOut);
 
             if (true.Equals(Field(resultLine, "is_error"))) return Without(CheckOutcome.Failed);
+            if (signedOut) return Without(CheckOutcome.SignInEnded);
 
             var report = Field(usageLine, "usage_report") as Dictionary<string, object>;
             if (report == null || !report.ContainsKey("rate_limits")) return Without(CheckOutcome.ReportChanged);
@@ -53,9 +55,11 @@ namespace Campfire
         }
 
         // The last line of each kind wins. Lines that can't be read are skipped.
+        // Signed out: the usage command ran, but there is no report and no sign-in end date.
         private static void FindLines(string text, out Dictionary<string, object> usageLine,
-            out Dictionary<string, object> resultLine)
+            out Dictionary<string, object> resultLine, out bool signedOut)
         {
+            bool commandRan = false, reportSeen = false;
             usageLine = null;
             resultLine = null;
             var json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
@@ -68,7 +72,13 @@ namespace Campfire
                 string type = Field(data, "type") as string;
                 if (type == "assistant" && data.ContainsKey("usage_report")) usageLine = data;
                 if (type == "result") resultLine = data;
+
+                var command = Field(data, "local_command_run") as Dictionary<string, object>;
+                if (type == "assistant" && "usage".Equals(Field(command, "command"))) commandRan = true;
+                if (data != null && data.ContainsKey("usage_report")) reportSeen = true;
             }
+            signedOut = commandRan && !reportSeen && resultLine != null
+                && !resultLine.ContainsKey("credential_expires_at");
         }
 
         // Null when any part of the main limits can't be trusted.
