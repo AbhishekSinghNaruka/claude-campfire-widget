@@ -577,6 +577,28 @@ namespace Campfire.Tests
             menu.Dispose();
         }
 
+        // The strip may be made only when it is first needed, so it must catch up with what happened before.
+        public static void MenuFirstLookedAtLater()
+        {
+            for (int steps = 1; steps <= Table.Length + 1; steps += 6)
+                using (SampleMenu menu = new SampleMenu())
+                {
+                    List<string> heard = Listen(menu);
+                    for (int i = 0; i < steps; i++) menu.Next();
+                    int now = steps % Table.Length;
+                    heard.Clear();
+                    Check.Equal(Expected(now, "By the clock", true, false), Picture(menu), "the menu first made after Next " + steps + " times");
+                    Heard(heard, "", "making the menu");
+                    menu.Next();
+                    Click(menu, "Night");
+                    Check.Equal(Expected((now + 1) % Table.Length, "Night", true, false), Picture(menu), "that menu after Next and Night");
+                }
+            SampleMenu never = new SampleMenu();      // disposed without ever being looked at
+            never.Next();
+            never.Dispose();
+            never.Dispose();
+        }
+
         // ---- The app
 
         public static void AppStartsWithTheFirstSample()
@@ -641,6 +663,23 @@ namespace Campfire.Tests
                 r.Shows(0, "after a click on the last sample");
                 Check.Equal(Away, r.App.Window.Position, "place after the clicks");
                 Check.Equal(0, r.Ended, "Ended after the clicks");
+            }
+        }
+
+        // The menu is asked to open and refuses, so nothing appears on the screen.
+        public static void AppRightClickAsksForTheMenuOnce()
+        {
+            using (Rig r = new Rig())
+            {
+                int asked = 0;
+                r.App.Menu.Menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e) { e.Cancel = true; asked++; };
+                r.ClickAt(new Point(80, 30));
+                Check.Equal(0, asked, "times the menu was asked to open after a left click");
+                r.RightClickAt(new Point(80, 30));
+                Pump(100);
+                Check.Equal(1, asked, "times the menu was asked to open after a right click");
+                Check.True(!r.App.Menu.Menu.Visible, "the menu opened although it was cancelled");
+                r.Shows(1, "after a left and a right click");
             }
         }
 
@@ -1028,12 +1067,16 @@ namespace Campfire.Tests
                 return field.GetValue(App.Window);
             }
 
-            public void ClickAt(Point units)
+            public void ClickAt(Point units) { Mouse(units, 0x0201, 1, 0x0202); }
+
+            public void RightClickAt(Point units) { Mouse(units, 0x0204, 2, 0x0205); }
+
+            private void Mouse(Point units, int down, int button, int up)
             {
                 double s = App.Window.Scale;
                 IntPtr at = Pack((int)Math.Round((4 + units.X) * s), (int)Math.Round((4 + units.Y) * s));
-                SendMessage(Handle, 0x0201, new IntPtr(1), at);
-                SendMessage(Handle, 0x0202, IntPtr.Zero, at);
+                SendMessage(Handle, down, new IntPtr(button), at);
+                SendMessage(Handle, up, IntPtr.Zero, at);
             }
 
             private string Pose() { return Pose(App.View); }
