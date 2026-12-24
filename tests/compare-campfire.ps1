@@ -8,12 +8,14 @@ $folder = Join-Path $root 'build\f06'
 $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
 $dot = [Globalization.CultureInfo]::InvariantCulture
 
-# Name, 5-hour left, week left, hours, days: the same as SavePictures in F06CampfireViewTests.cs.
+# Name, 5-hour left, week left, hours, days, night: the same as SavePictures in F06CampfireViewTests.cs.
 $pictures = @(
-    @('low', 84, 90, 4, 6), @('medium', 45, 67, 3, 5), @('high', 15, 40, 2, 3), @('out', 0, 25, 1, 2),
-    @('week', 70, 0, 3, 4), @('full', 100, 100, 5, 7),
-    @('logs0', 84, 0, 4, 6), @('logs1', 84, 14, 4, 6), @('logs2', 84, 28, 4, 6), @('logs3', 84, 42, 4, 6),
-    @('logs4', 84, 57, 4, 6), @('logs5', 84, 71, 4, 6), @('logs6', 84, 85, 4, 6), @('logs7', 84, 100, 4, 6))
+    @('low', 84, 90, 4, 6, 0), @('medium', 45, 67, 3, 5, 0), @('high', 15, 40, 2, 3, 0), @('out', 0, 25, 1, 2, 0),
+    @('week', 70, 0, 3, 4, 0), @('full', 100, 100, 5, 7, 0),
+    @('low-night', 84, 90, 4, 6, 1), @('medium-night', 45, 67, 3, 5, 1), @('high-night', 15, 40, 2, 3, 1),
+    @('out-night', 0, 25, 1, 2, 1), @('week-night', 70, 0, 3, 4, 1), @('full-night', 100, 100, 5, 7, 1),
+    @('logs0', 84, 0, 4, 6, 0), @('logs1', 84, 14, 4, 6, 0), @('logs2', 84, 28, 4, 6, 0), @('logs3', 84, 42, 4, 6, 0),
+    @('logs4', 84, 57, 4, 6, 0), @('logs5', 84, 71, 4, 6, 0), @('logs6', 84, 85, 4, 6, 0), @('logs7', 84, 100, 4, 6, 0))
 # Scale, highest average difference, highest share of pixels that differ clearly (in percent).
 $scales = @(@('1', 2.0, 1.2), @('2.45', 4.5, 3.0))
 
@@ -120,7 +122,7 @@ const q=new URLSearchParams(location.hash.slice(1)),n=k=>+q.get(k);
 const flt=getComputedStyle(document.querySelector('.stage svg')).filter;
 document.documentElement.style.background='transparent';
 document.body.style.cssText='margin:0;background:transparent';
-document.body.innerHTML=scene(n('a'),n('b'),n('h'),n('d'));
+document.body.innerHTML=scene(n('a'),n('b'),n('h'),n('d'),n('night')>0);
 const s=document.querySelector('svg');
 s.style.cssText='display:block;position:absolute;left:'+8*n('s')+'px;top:'+8*n('s')+'px;transform-origin:0 0;overflow:visible;transform:scale('+n('s')+');filter:'+flt;
 const pose={spark:[[3,-16,.4],[1,-5,1],[2,-10,.75]],smoke:[[1.5,-8,.65],[3,-17,.45],[4.5,-26,.25]],zz:[[1,-2,1],[4,-10,.8],[8,-19,.5]],drip:[[0,0,1],[0,2,1]]},c={};
@@ -174,9 +176,9 @@ try {
             $label = "$($p[0])-$($scale[0])"
             $their = Join-Path $folder "design-$label.png"
             $our = Join-Path $folder "ours-$label.png"
-            Save-Design "$address#a=$($p[1])&b=$($p[2])&h=$($p[3])&d=$($p[4])&s=$($scale[0])" $their $width $height
+            Save-Design "$address#a=$($p[1])&b=$($p[2])&h=$($p[3])&d=$($p[4])&night=$($p[5])&s=$($scale[0])" $their $width $height
             $result = [CampfirePictures]::Compare($their, $our, $width, $height)
-            $line = [string]::Format($dot, '{0,-12} average {1:0.00} (at most {2:0.0}), clearly different {3:0.00}% (at most {4:0.0}%)',
+            $line = [string]::Format($dot, '{0,-17} average {1:0.00} (at most {2:0.0}), clearly different {3:0.00}% (at most {4:0.0}%)',
                 $label, $result[0], $scale[1], $result[1], $scale[2])
             if ($result[0] -gt $scale[1] -or $result[1] -gt $scale[2]) { $tooDifferent += $label; $line += '  TOO DIFFERENT' }
             Write-Host $line
