@@ -39,10 +39,12 @@ namespace Campfire.Tests
             "145   85   earth-right       a06f48 5d432f",
             "149.5 90.5 mushroom-stem     f4e6cf f4e6cf",
             "149.5 84   mushroom-cap      d9493c d9493c",
-            "148   85.5 mushroom-dot      ffffff ffffff"
+            "148   85.5 mushroom-dot      ffffff ffffff",
+            "151.6 85.9 second-dot        ffffff ffffff",
+            "155.5 78.7 back-grass        74b553 3f6e46"
         };
 
-        private static readonly double[,] Stars = { { 34, 12 }, { 47, 24 }, { 61, 7 }, { 78, 18 }, { 92, 10 }, { 104, 26 } };
+        private static readonly double[,] Stars = { { 34, 12 }, { 47, 24 }, { 61, 7 }, { 78, 18 }, { 92, 10 }, { 104, 26 }, { 116, 16 } };
 
         // ---- Night
 
@@ -126,14 +128,17 @@ namespace Campfire.Tests
             });
         }
 
-        public static void TrunksShowWhereNothingStandsBeforeThem()
+        public static void TrunksAndGrassShowWhereNothingStandsBeforeThem()
         {
             Pictures.OnSta(delegate
             {
                 foreach (bool night in new[] { false, true })
                 {
                     uint trunk = night ? 0x433023u : 0x7d5436u;
-                    Pictures.IsColour(Draw(Stage.Low, night), 149, 76, trunk, "right trunk, night " + night);
+                    Pictures.Shot low = Draw(Stage.Low, night);
+                    Pictures.IsColour(low, 149, 76, trunk, "right trunk, night " + night);
+                    Pictures.IsColour(low, 135.7, 76.9, night ? 0x294f38u : 0x4f8f3fu, "dark back grass, night " + night);
+                    Pictures.IsColour(Draw(Stage.Exhausted, night), 27.7, 76.7, trunk, "far trunk, night " + night);
                     ScreenModel empty = new ScreenModel { IsNight = night };
                     Pictures.IsColour(Pictures.Draw(empty, Pictures.Close), 12, 77, trunk, "left trunk, night " + night);
                 }

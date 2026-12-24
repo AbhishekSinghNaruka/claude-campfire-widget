@@ -793,9 +793,12 @@ namespace Campfire.Tests
                 Near(46, Top(still, 125, Body), 0.6, "top of the body");
                 Near(36, Top(up, 125, Body), 0.6, "top of the body after a hop of 5");
                 // Trees and grass hide the shadow between the feet. Under the left hand there is only sky.
-                Px under = still.At(102.5, 65.3), after = up.At(102.5, 65.3);
-                Check.True(under.A > 40 && under.R < 60, "shadow under the hand, got " + under);
-                Check.True(after.A < under.A / 2, "the shadow under the hand went along, got " + after);
+                Px under = still.At(101, 64), after = up.At(101, 64);
+                Check.True(under.A > 80 && under.A < 150 && under.R < 60, "shadow under the hand, got " + under);
+                Check.True(after.A < 10, "the shadow under the hand went along, got " + after);
+                // The hand is 10 higher now. A shadow that moved only half as far would be here.
+                Px halfway = up.At(101, 58);
+                Check.True(halfway.A < 10, "the shadow went as far as the hand, got " + halfway + " halfway");
             });
         }
 
