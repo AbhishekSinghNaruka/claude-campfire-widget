@@ -7,6 +7,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using System.Windows.Threading;
 using Drawing = System.Drawing;
 using Point = System.Windows.Point;
 
@@ -116,7 +117,7 @@ namespace Campfire
                 new Sample("Reset due", ok, 55, Minutes(-2), 33, Days(4)) { age = Minutes(10) },
                 new Sample("First check", null),
                 new Sample("No internet, no numbers yet", CheckOutcome.NoLimits),
-                new Sample("Can't update, no numbers yet", CheckOutcome.Failed),
+                new Sample("Can't update, no numbers yet", CheckOutcome.TimedOut),
                 new Sample("Sign-in ended", CheckOutcome.SignInEnded),
                 new Sample("Claude Code not found", CheckOutcome.ClaudeMissing),
                 new Sample("Claude Code too old", CheckOutcome.ClaudeTooOld),
@@ -133,9 +134,12 @@ namespace Campfire
     {
         private static readonly IList<Sample> samples = new ReadOnlyCollection<Sample>(Sample.All());
 
-        private readonly ContextMenuStrip menu = new ContextMenuStrip();
-        private readonly ToolStripMenuItem[] sampleItems = new ToolStripMenuItem[samples.Count];
-        private readonly ToolStripMenuItem byClock, day, night;
+        // Built when first needed: it costs memory the widget can do without until someone asks for it.
+        private ContextMenuStrip menu;
+        private ToolStripMenuItem[] sampleItems;
+        private ToolStripMenuItem byClock, day, night, animationItem, onTopItem;
+        private DispatcherTimer tidy;                  // collects the garbage a while after the menu closed
+        private bool animation = true, onTop;
         private int index;
         private bool? isNight;                         // null: by the clock
 
@@ -145,8 +149,10 @@ namespace Campfire
         public event Action ResetPositionRequested;
         public event Action QuitRequested;
 
-        public SampleMenu()
+        private void CreateMenu()
         {
+            menu = new ContextMenuStrip();
+            sampleItems = new ToolStripMenuItem[samples.Count];
             Add("Sample numbers, not yours", null).Enabled = false;
             for (int i = 0; i < samples.Count; i++)
             {
@@ -158,18 +164,47 @@ namespace Campfire
             day = Add("Day", delegate { ChooseNight(false); });
             night = Add("Night", delegate { ChooseNight(true); });
             menu.Items.Add(new ToolStripSeparator());
-            AddSwitch("Animation", true, delegate(bool on) { Raise(AnimationChanged, on); });
-            AddSwitch("Always on top", false, delegate(bool on) { Raise(AlwaysOnTopChanged, on); });
+            animationItem = Add("Animation", delegate
+            {
+                animation = !animation;
+                Tick();
+                Raise(AnimationChanged, animation);
+            });
+            onTopItem = Add("Always on top", delegate
+            {
+                onTop = !onTop;
+                Tick();
+                Raise(AlwaysOnTopChanged, onTop);
+            });
             Add("Reset position", delegate { Raise(ResetPositionRequested); });
             Add("Quit", delegate { Raise(QuitRequested); });
             Tick();
+
+            tidy = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            tidy.Tick += delegate
+            {
+                tidy.Stop();
+                GC.Collect();
+            };
+            menu.Closed += delegate
+            {
+                tidy.Stop();
+                tidy.Start();
+            };
         }
 
         public static IList<Sample> Samples { get { return samples; } }
 
         public int Index { get { return index; } }
 
-        internal ContextMenuStrip Menu { get { return menu; } }
+        internal ContextMenuStrip Menu
+        {
+            get
+            {
+                if (menu == null) CreateMenu();
+                return menu;
+            }
+        }
 
         public ScreenModel Model(DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
         {
@@ -192,12 +227,13 @@ namespace Campfire
         }
 
         // The widget never takes focus, so Windows would not close the menu on a click elsewhere.
-        // Bringing the menu to the front makes it close then, and on Esc.
+        // Bringing the menu to the front makes it close then, and on Esc. Windows allows
+        // SetForegroundWindow here because our own window got the click.
         public void Open(Point place)
         {
             var pointer = new Drawing.Point((int)place.X, (int)place.Y);
             Drawing.Rectangle area = Screen.FromPoint(pointer).WorkingArea;
-            menu.Show(Corner(pointer, menu.PreferredSize, area));
+            Menu.Show(Corner(pointer, Menu.PreferredSize, area));
             SetForegroundWindow(menu.Handle);
         }
 
@@ -214,6 +250,8 @@ namespace Campfire
 
         public void Dispose()
         {
+            if (menu == null) return;
+            tidy.Stop();
             menu.Dispose();
         }
 
@@ -227,6 +265,9 @@ namespace Campfire
 
         private void Tick()
         {
+            if (menu == null) return;                  // CreateMenu ticks it
+            animationItem.Checked = animation;
+            onTopItem.Checked = onTop;
             for (int i = 0; i < sampleItems.Length; i++) sampleItems[i].Checked = i == index;
             byClock.Checked = isNight == null;
             day.Checked = isNight == false;
@@ -239,17 +280,6 @@ namespace Campfire
             if (click != null) item.Click += click;
             menu.Items.Add(item);
             return item;
-        }
-
-        private void AddSwitch(string text, bool on, Action<bool> changed)
-        {
-            ToolStripMenuItem item = Add(text, null);
-            item.Checked = on;
-            item.Click += delegate
-            {
-                item.Checked = !item.Checked;
-                changed(item.Checked);
-            };
         }
 
         private static void Raise(Action what)
