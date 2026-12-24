@@ -302,7 +302,7 @@ How F10 to F13 behave:
 - **F11, its own processes:** each one runs in a Windows job that ends with the widget, so only processes the widget started can be stopped, together with anything they started. Their output is never logged. The sign-in is different: only Claude Code itself is in its job, because the browser it opens belongs to the owner and must never be closed.
 - **F11, environment:** `NODE_OPTIONS`, `BUN_OPTIONS` and `NODE_TLS_REJECT_UNAUTHORIZED` are removed too, because they could load foreign code into Claude Code or switch off its certificate checks. The owner's proxy settings stay.
 
-- **F13, test 3b** uses the ordinary checks. Two in a row without a window: a check doesn't start one. A new window with exactly 0 used, twice: it does. Twice, because the owner may just have started using Claude.
+- **F13, test 3b** uses the ordinary checks. Two in a row without a window: a check doesn't start one. A new window with exactly 0 used, twice: it does. Twice, because the owner may just have started using Claude. Without a window means within one run of the widget, 2 minutes to 4 hours apart.
 - **F13, when a check does start one:** after the window ends, the screen says 100% and "Starts with your next message", and it still fades after 20 minutes, so an old number never looks live.
 - **F13, the program:** no arguments starts the live widget, `--sample` the sample one. Until F17 the live menu has only Check now, Sign in and Quit.
 
@@ -377,7 +377,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 1. Project setup | Accepted, in `main` |
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
-| 4. Real numbers: F10 to F13 | F10 and F12 accepted. F11 in its last check. F13 building |
+| 4. Real numbers: F10 to F13 | F10 to F12 accepted. F13 building |
 | 5. Living on Windows: F14 to F19 | Waiting |
 | 6. Full day and README: F20, F21 | Waiting |
 
