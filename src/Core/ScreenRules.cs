@@ -21,8 +21,26 @@ namespace Campfire
         private static readonly TimeSpan SignInNotice = TimeSpan.FromDays(3);
         private static readonly TimeSpan OneDay = TimeSpan.FromDays(1);
 
+        // Night, on the local clock: from the first time up to, but not including, the second.
+        private static readonly TimeSpan NightStarts = TimeSpan.FromHours(18);
+        private static readonly TimeSpan NightEnds = TimeSpan.FromHours(6);
+
         public static ScreenModel Build(CheckResult last, Reading lastGood, ForecastMemory five, ForecastMemory week,
             DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
+        {
+            ScreenModel model = Situation(last, lastGood, five, week, nowUtc, zone, culture);
+            model.IsNight = IsNight(nowUtc, zone);
+            return model;
+        }
+
+        private static bool IsNight(DateTime nowUtc, TimeZoneInfo zone)
+        {
+            TimeSpan time = Local(nowUtc, zone).TimeOfDay;
+            return time >= NightStarts || time < NightEnds;
+        }
+
+        private static ScreenModel Situation(CheckResult last, Reading lastGood, ForecastMemory five,
+            ForecastMemory week, DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
         {
             Reading reading = lastGood;
             if (reading == null && last != null && last.Outcome == CheckOutcome.Ok) reading = last.Reading;

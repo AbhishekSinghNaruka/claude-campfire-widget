@@ -18,8 +18,8 @@ namespace Campfire.Tests
     /// </summary>
     public static class F06CampfireViewTests
     {
-        private const double Close = 2.45;            // the scale of the large pictures in the design
-        private const double Margin = 8;              // clear units around the view in every picture
+        internal const double Close = 2.45;           // the scale of the large pictures in the design
+        internal const double Margin = 8;             // clear units around the view in every picture
         private const uint Flame = 0xf2762e;
         private const uint InnerFlame = 0xffcb52;
         private const uint Body = 0xd97757;
@@ -28,14 +28,25 @@ namespace Campfire.Tests
         private const uint Plate = 0x11181b;
         private const uint White = 0xffffff;
         private const uint Dark = 0x1f1e1d;
+        private const uint Grass = 0x74b553;          // the ground by day, which lies behind most of the plate
+        private const uint Soil = 0xa06f48;
+        private const uint NearTree = 0x4f8f66;
+        private const uint FarTree = 0x76b088;
 
         private static readonly double[] AllScales = { 1, 1.25, 1.5, 2, Close };
-        private static readonly Stage[] AllStages = { Stage.Low, Stage.Medium, Stage.High, Stage.Exhausted };
+        internal static readonly Stage[] AllStages = { Stage.Low, Stage.Medium, Stage.High, Stage.Exhausted };
         private static readonly uint[] ToneColours = { White, 0xffcb52, 0xff9288 };   // in the order of Tone
 
         private static readonly double[,] LogPoints =
         {
             { 8.25, 77 }, { 18.85, 77 }, { 29.45, 77 }, { 40.05, 77 }, { 13.55, 68 }, { 24.15, 68 }, { 34.75, 68 }
+        };
+
+        // A point of each log with solid ground or a tree behind it, and the design's colour there without the log.
+        private static readonly double[,] BehindLogs =
+        {
+            { 6, 73, NearTree }, { 18, 80.5, Grass }, { 27.2, 80.7, Soil }, { 40, 77, Grass },
+            { 9.5, 68, NearTree }, { 24.15, 68, FarTree }, { 34.75, 68, FarTree }
         };
 
         private static readonly string[] OneLine =
@@ -53,12 +64,12 @@ namespace Campfire.Tests
             // Point, what it is, then Low, Medium, High, Exhausted. "" is not checked: a flame or a spark is there.
             string[] rows =
             {
-                "126   56   body               d97757 d97757 d97757 clear",
+                "123   54   body               d97757 d97757 d97757 clear",
                 "106   60   left-edge          f09a72 f09a72 f09a72 c0705a",
-                "117   54   eye                1f1e1d d97757 ffffff clear",
-                "113.8 52.8 eye-corner         ffffff d97757 ffffff clear",
-                "116   54.6 lid                1f1e1d bb6446 ffffff clear",
-                "117   48.8 brow               d97757 d97757 1f1e1d clear",
+                "117   54   eye                1f1e1d d97757 ffffff 76b088",
+                "113.8 52.8 eye-corner         ffffff d97757 ffffff 76b088",
+                "116   54.6 lid                1f1e1d bb6446 ffffff 76b088",
+                "117   48.8 brow               d97757 d97757 1f1e1d 76b088",
                 "110   63   cheek              ffb3a3 d97757 d97757 c0705a",
                 "124   63   mouth              1f1e1d d97757 d97757 c0705a",
                 "124   67   tongue             e4574c 1f1e1d d97757 c0705a",
@@ -68,7 +79,7 @@ namespace Campfire.Tests
                 "56    68   outer-flame        f2762e f2762e clear  clear",
                 "81.5  46.5 golden-marshmallow e8b27a clear  clear  clear",
                 "91    58   stick              5a3b22 clear  clear  clear",
-                "150   48   first-drop         clear  clear  a5e6ff clear",
+                "150   48   first-drop         4f8f66 4f8f66 a5e6ff 4f8f66",
                 "62    76   ember              -      -      -      e0572f",
                 "56    79   crossed-sticks     6b4527 6b4527 6b4527 6b4527",
                 "113   74   bubble             d97757 d97757 d97757 cbced2"
@@ -145,12 +156,17 @@ namespace Campfire.Tests
                 CampfireView view = new CampfireView();
                 view.Show(ModelFor(Stage.Exhausted));
                 Shot still = Render(view, Close);
+                // A pine stands behind the letters and hides their shadows, so each one goes to the clear sky in turn.
+                const double skyX = -46, skyY = -26;
+                // Just below the letter's dark outline, which ends 0.9 under its baseline.
+                double x = 138 + skyX + 2.3, y = 50 + skyY + 2.2;
+                Check.Equal(0, (int)still.At(x, y).A, "alpha of the clear sky");
                 foreach (PartRule rule in PartRules.Where(r => r.Name >= PartName.Zz1))
                 {
-                    // Just below the letter's dark outline, which ends 0.9 under its baseline.
-                    double x = 138 + rule.X + 2.3, y = 50 + rule.Y + 2.2;
-                    Px p = still.At(x, y);
-                    Check.True(p.A > 30 * rule.Opacity && p.R < 60, "shadow under " + rule.Name + ", got " + p);
+                    view.Part(rule.Name).Move(skyX, skyY, 1, 1, rule.Opacity);
+                    Px p = Render(view, Close).At(x, y);
+                    Check.True(p.A > 30 * rule.Opacity && p.A < 150 && p.R < 60, "shadow under " + rule.Name + ", got " + p);
+                    view.Part(rule.Name).Still();
                 }
             });
         }
@@ -170,7 +186,8 @@ namespace Campfire.Tests
                     for (int i = 0; i < 7; i++)
                     {
                         IsLog(shot, i, i < logs, "Logs " + logs);
-                        if (i >= logs) IsClear(shot, LogPoints[i, 0], LogPoints[i, 1], "Logs " + logs + ", log " + (i + 1));
+                        if (i >= logs) IsColour(shot, BehindLogs[i, 0], BehindLogs[i, 1], (uint)BehindLogs[i, 2],
+                            "Logs " + logs + ", behind log " + (i + 1));
                     }
                 }
             });
@@ -215,12 +232,18 @@ namespace Campfire.Tests
                 {
                     ScreenModel model = ModelFor(stage);
                     model.Logs = 0;                        // they would lie on the left end
-                    Shot shot = Draw(model, Close);
+                    CampfireView view = new CampfireView();
+                    view.Show(model);
+                    Shot shot = Render(view, Close);
+                    view.Part(PartName.Glow).Move(0, 0, 1, 1, 0);
+                    Shot without = Render(view, Close);
                     double end = 72 - (26 + model.FiveHour.Left * 0.42);
-                    Px p = shot.At(end + 2.3, 81);
-                    Check.True(p.A > 80 && p.A < 140 && p.R > 170 && p.R > p.B + 80,
-                        stage + ": the glow should reach almost to " + end + ", got " + p);
-                    IsClear(shot, end - 2.7, 81, stage + ", beside the glow");
+                    // The ground lies behind the glow, which covers 36% of it.
+                    Px ground = without.At(end + 2.3, 81);
+                    Check.Equal(255, (int)ground.A, stage + ": alpha of the ground");
+                    Same(new Px(255, Over(0xffb14a, 0.36, ground.Rgb)), shot.At(end + 2.3, 81), 3,
+                        stage + ": the glow should reach almost to " + end);
+                    Same(without.At(end - 2.7, 81), shot.At(end - 2.7, 81), 0, stage + ", beside the glow");
                 }
             });
         }
@@ -281,7 +304,7 @@ namespace Campfire.Tests
                 ScreenModel same = ModelFor(Stage.High);
                 same.FiveHour = Limit(8, Tone.White, "", false);
                 same.Weekly = Limit(100, Tone.White, "", false);
-                Shot shot = Draw(same, 4);
+                Shot shot = DrawOnPlate(same);
                 Rect five = Light(shot, new Rect(22, 91, 57, 12), "5-hour percentage");
                 Rect week = Light(shot, new Rect(81, 91, 57, 12), "week percentage");
                 Check.True(week.Width > five.Width + 8, "8% is on the 5-hour side and 100% on the week side");
@@ -335,7 +358,7 @@ namespace Campfire.Tests
                 ScreenModel model = ModelFor(Stage.Low);
                 model.FiveHour = Limit(100, Tone.White, "5h", false);
                 model.Weekly = Limit(100, Tone.White, "7d", false);
-                Shot shot = Draw(model, 4);
+                Shot shot = DrawOnPlate(model);
                 FitsPlate(shot, "5h 100% and wk 100%");
                 Rect five = Light(shot, new Rect(22, 91, 57.5, 12), "5h 100%");
                 Rect week = Light(shot, new Rect(80.5, 91, 57.5, 12), "wk 100%");
@@ -344,7 +367,8 @@ namespace Campfire.Tests
                 Near(101.5, five.Bottom, 0.7, "baseline of 5h 100%");
                 Near(101.5, week.Bottom, 0.7, "baseline of wk 100%");
                 Near(113.7, Light(shot, new Rect(49, 105, 28, 14), "5h").Bottom, 0.7, "baseline of the reset time");
-                Check.True(shot.At(80, 104).G > shot.At(30, 104).G + 15, "divider between the numbers");
+                Shot whole = Draw(model, 4);
+                Check.True(whole.At(80, 104).G > whole.At(30, 104).G + 15, "divider between the numbers");
             });
         }
 
@@ -417,7 +441,7 @@ namespace Campfire.Tests
                         ScreenModel model = ScreenRules.Build(null, reading, null, null, now, zone,
                             CultureInfo.GetCultureInfo(culture));
                         Check.True(model.PlateText != null && model.State == ScreenState.Faded, "an old reading is faded");
-                        FitsPlate(Draw(model, 4), culture + " <" + model.PlateText + ">");
+                        FitsPlate(DrawOnPlate(model), culture + " <" + model.PlateText + ">");
                     }
                 }
             });
@@ -532,9 +556,11 @@ namespace Campfire.Tests
                     model.State = ScreenState.Faded;
                     Shot faded = Draw(model, Close);
                     Near(255, live.At(126, 56).A, 3, "Live body alpha");
-                    Near(226, live.At(30, 104).A, 3, "Live plate alpha");
+                    Near(226, live.At(80, 117).A, 3, "Live plate alpha, below the ground");
+                    Near(255, live.At(30, 104).A, 3, "Live plate alpha, on the ground");
                     Near(178, faded.At(126, 56).A, 3, "Faded body alpha");
-                    Near(158, faded.At(30, 104).A, 3, "Faded plate alpha");
+                    Near(158, faded.At(80, 117).A, 3, "Faded plate alpha, below the ground");
+                    Near(178, faded.At(30, 104).A, 3, "Faded plate alpha, on the ground");
                     for (int i = 3; i < live.Pixels.Length; i += 4)
                     {
                         if (Math.Abs(live.Pixels[i] * 0.7 - faded.Pixels[i]) > 3)
@@ -555,11 +581,12 @@ namespace Campfire.Tests
                     model.State = ScreenState.Faded;
                     model.PlateText = text;
                     Shot shot = Draw(model, 4);
-                    Px plate = shot.At(30, 104), letters = plate;
+                    // With the ground behind the plate, and below the ground, where it is more see-through.
+                    Px plate = shot.At(30, 104), low = shot.At(80, 117), letters = plate;
                     shot.Each(new Rect(24, 91, 112, 26), delegate(Px p, int i) { if (p.G > letters.G) letters = p; });
                     foreach (uint wall in new uint[] { 0xffffff, 0x0d1216, 0x5f8790 })
                     {
-                        double contrast = Contrast(letters, plate, wall);
+                        double contrast = Math.Min(Contrast(letters, plate, wall), Contrast(letters, low, wall));
                         Check.True(contrast >= 4.5, string.Format(CultureInfo.InvariantCulture,
                             "Faded <{0}> on #{1:x6}: contrast is {2:0.0}, expected at least 4.5", text, wall, contrast));
                     }
@@ -580,13 +607,16 @@ namespace Campfire.Tests
                 IsColour(shot, area.Right - d, y, Body, "button, right edge");
                 IsColour(shot, x, area.Top + d, Body, "button, top edge");
                 IsColour(shot, x, area.Bottom - d, Body, "button, bottom edge");
-                IsColour(shot, area.Left - d, y, Plate, "left of the button");
-                IsColour(shot, area.Right + d, y, Plate, "right of the button");
-                IsColour(shot, x, area.Top - d, Plate, "above the button");
+                IsColour(shot, area.Left - d, y, Over(Plate, 0.82, Grass), "left of the button");
+                IsColour(shot, area.Right + d, y, Over(Plate, 0.82, Grass), "right of the button");
+                IsColour(shot, x, area.Top - d, Over(Plate, 0.82, Soil), "above the button");
                 IsColour(shot, x, area.Bottom + d, Plate, "below the button");
-                IsColour(shot, area.Left + 0.6, area.Top + 0.6, Plate, "outside the rounded corner");
+                Px corner = shot.At(area.Left + 0.6, area.Top + 0.6);     // on the edge between grass and earth
+                Check.True(IsPlateOnGround(corner), "outside the rounded corner: expected the plate, got " + corner);
 
-                Rect letters = Bounds(shot, area, delegate(Px p) { return p.A > 250 && p.R < 60; }, "dark letters");
+                // Without the rounded corners, where the plate is as dark as the letters.
+                Rect inside = new Rect(area.X + 7, area.Y, area.Width - 14, area.Height);
+                Rect letters = Bounds(shot, inside, delegate(Px p) { return p.A > 250 && p.R < 60; }, "dark letters");
                 Near(80, Middle(letters), 1, "middle of Sign in");
                 Check.True(letters.Width > 30 && letters.Width < 50, "width of Sign in: " + letters.Width);
                 Check.True(Count(shot, area, Dark) > 50, "Sign in is #1f1e1d");
@@ -653,9 +683,8 @@ namespace Campfire.Tests
                     IsColour(shot, 126, 56, Body, "body" + at);
                     IsColour(shot, 67, 72, InnerFlame, "inner flame" + at);
                     IsColour(shot, 8.25, 77, Log, "log 1" + at);
-                    Px plate = shot.At(30, 104);
-                    Near(226, plate.A, 3, "plate alpha" + at);
-                    Same(new Px(226, Plate), plate, 3, "plate" + at);
+                    Same(new Px(255, Over(Plate, 0.82, Grass)), shot.At(30, 104), 3, "plate on the grass" + at);
+                    Same(new Px(226, Plate), shot.At(80, 117), 3, "plate below the ground" + at);
                 }
             });
         }
@@ -763,8 +792,13 @@ namespace Campfire.Tests
                 Shot up = Render(view, Close);
                 Near(46, Top(still, 125, Body), 0.6, "top of the body");
                 Near(36, Top(up, 125, Body), 0.6, "top of the body after a hop of 5");
-                Check.True(still.At(125, 75).A > 40, "shadow between the feet, alpha " + still.At(125, 75).A);
-                Check.True(up.At(125, 75).A < 5, "the shadow between the feet went along, alpha " + up.At(125, 75).A);
+                // Trees and grass hide the shadow between the feet. Under the left hand there is only sky.
+                Px under = still.At(101, 64), after = up.At(101, 64);
+                Check.True(under.A > 80 && under.A < 150 && under.R < 60, "shadow under the hand, got " + under);
+                Check.True(after.A < 10, "the shadow under the hand went along, got " + after);
+                // The hand is 10 higher now. A shadow that moved only half as far would be here.
+                Px halfway = up.At(101, 58);
+                Check.True(halfway.A < 10, "the shadow went as far as the hand, got " + halfway + " halfway");
             });
         }
 
@@ -873,6 +907,7 @@ namespace Campfire.Tests
                 model.Stage = Stage.High;
                 model.Logs = 1;
                 model.PlateText = "Checking";
+                model.IsNight = true;
                 five.Left = 3;
                 five.Tone = Tone.Red;
                 five.ResetText = "1h";
@@ -976,6 +1011,8 @@ namespace Campfire.Tests
                     ours["logs" + i] = Numbers(84, week[i], 4, 6);
                     Check.Equal(i, ours["logs" + i].Logs, "logs with " + week[i] + "% of the week left");
                 }
+                foreach (string name in new[] { "low", "medium", "high", "out", "week", "full" })
+                    ours[name + "-night"] = AtNight(ours[name]);
                 foreach (KeyValuePair<string, ScreenModel> pair in ours)
                 {
                     Save(Draw(pair.Value, 1), Path.Combine(folder, "ours-" + pair.Key + "-1.png"));
@@ -991,12 +1028,15 @@ namespace Campfire.Tests
                     model.PlateText = text;
                     string name = new string(text.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
                     Save(Draw(model, 2), Path.Combine(folder, "extra-" + name + ".png"));
+                    if (text == "No internet") Save(Draw(AtNight(model), 2), Path.Combine(folder, "extra-" + name + "-night.png"));
                 }
-                Save(Draw(new ScreenModel { State = ScreenState.SignIn, PlateText = "Sign in" }, 2),
-                    Path.Combine(folder, "extra-sign-in.png"));
+                ScreenModel signIn = new ScreenModel { State = ScreenState.SignIn, PlateText = "Sign in" };
+                Save(Draw(signIn, 2), Path.Combine(folder, "extra-sign-in.png"));
+                Save(Draw(AtNight(signIn), 2), Path.Combine(folder, "extra-sign-in-night.png"));
                 ScreenModel numbers = Numbers(84, 90, 4, 6);
                 numbers.State = ScreenState.Faded;
                 Save(Draw(numbers, 2), Path.Combine(folder, "extra-faded.png"));
+                Save(Draw(AtNight(numbers), 2), Path.Combine(folder, "extra-faded-night.png"));
             });
         }
 
@@ -1052,7 +1092,7 @@ namespace Campfire.Tests
         }
 
         // The four pictures of the design, live. A new model every time.
-        private static ScreenModel ModelFor(Stage stage)
+        internal static ScreenModel ModelFor(Stage stage)
         {
             ScreenModel model = new ScreenModel { State = ScreenState.Live, Stage = stage };
             switch (stage)
@@ -1082,7 +1122,7 @@ namespace Campfire.Tests
         }
 
         // Any live numbers, with the look F03 gives them.
-        private static ScreenModel Numbers(int five, int week, int hours, int days)
+        internal static ScreenModel Numbers(int five, int week, int hours, int days)
         {
             return new ScreenModel
             {
@@ -1094,10 +1134,27 @@ namespace Campfire.Tests
             };
         }
 
+        internal static ScreenModel Copy(ScreenModel m)
+        {
+            return new ScreenModel
+            {
+                State = m.State, Stage = m.Stage, Logs = m.Logs, FiveHour = m.FiveHour, Weekly = m.Weekly,
+                PlateText = m.PlateText, IsNight = m.IsNight, Message = m.Message, HoverText = m.HoverText,
+                RingLeft = m.RingLeft, RingTone = m.RingTone
+            };
+        }
+
+        internal static ScreenModel AtNight(ScreenModel m)
+        {
+            ScreenModel night = Copy(m);
+            night.IsNight = true;
+            return night;
+        }
+
         private static string Describe(ScreenModel m)
         {
             return string.Join("|", m.State, m.Stage, m.Logs, Describe(m.FiveHour), Describe(m.Weekly),
-                m.PlateText ?? "null", m.Message, m.HoverText, m.RingLeft, m.RingTone);
+                m.PlateText ?? "null", m.IsNight, m.Message, m.HoverText, m.RingLeft, m.RingTone);
         }
 
         private static string Describe(LimitView v)
@@ -1108,7 +1165,7 @@ namespace Campfire.Tests
         // ---- Drawing
 
         // WPF needs an STA thread. A new one each time, so no test can disturb another.
-        private static void OnSta(Action work)
+        internal static void OnSta(Action work)
         {
             Exception problem = null;
             Thread thread = new Thread(delegate()
@@ -1123,14 +1180,30 @@ namespace Campfire.Tests
             if (problem != null) throw new Exception(problem.Message, problem);
         }
 
-        private static Shot Draw(ScreenModel model, double scale)
+        internal static Shot Draw(ScreenModel model, double scale)
         {
             CampfireView view = new CampfireView();
             view.Show(model);
             return Render(view, scale);
         }
 
-        private static Shot Render(CampfireView view, double scale)
+        // Only what is written on the plate, at scale 4: every pixel that an empty plate shows too is made clear.
+        // The ground beside the plate is as light as the letters.
+        private static Shot DrawOnPlate(ScreenModel model)
+        {
+            ScreenModel empty = Copy(model);
+            empty.PlateText = "";
+            Shot shot = Draw(model, 4), without = Draw(empty, 4);
+            for (int i = 0; i < shot.Pixels.Length; i += 4)
+            {
+                bool same = true;
+                for (int c = 0; c < 4; c++) same &= shot.Pixels[i + c] == without.Pixels[i + c];
+                if (same) for (int c = 0; c < 4; c++) shot.Pixels[i + c] = 0;
+            }
+            return shot;
+        }
+
+        internal static Shot Render(CampfireView view, double scale)
         {
             Canvas canvas = VisualTreeHelper.GetParent(view) as Canvas;
             return Capture(canvas ?? Place(view), scale);
@@ -1168,7 +1241,7 @@ namespace Campfire.Tests
         }
 
         // One pixel, not premultiplied.
-        private struct Px
+        internal struct Px
         {
             public readonly byte A, R, G, B;
 
@@ -1187,7 +1260,7 @@ namespace Campfire.Tests
             public override string ToString() { return "#" + Rgb.ToString("x6") + " with alpha " + A; }
         }
 
-        private sealed class Shot
+        internal sealed class Shot
         {
             public int Width, Height;
             public double Scale;
@@ -1234,26 +1307,49 @@ namespace Campfire.Tests
 
         private static double Number(string text) { return double.Parse(text, CultureInfo.InvariantCulture); }
 
-        private static void Near(double expected, double actual, double within, string what)
+        internal static void Near(double expected, double actual, double within, string what)
         {
             if (!(Math.Abs(expected - actual) <= within))
                 throw new Exception(string.Format(CultureInfo.InvariantCulture,
                     "{0}: expected {1:0.###} within {2}, got {3:0.###}", what, expected, within, actual));
         }
 
-        private static void Same(Px expected, Px actual, int within, string what)
+        internal static void Same(Px expected, Px actual, int within, string what)
         {
             Check.True(Math.Abs(expected.A - actual.A) <= within && actual.IsNear(expected.Rgb, within),
                 what + ": expected " + expected + ", got " + actual);
         }
 
         // Solid, or the plate, which is a little see-through.
-        private static void IsColour(Shot shot, double x, double y, uint rgb, string what)
+        internal static void IsColour(Shot shot, double x, double y, uint rgb, string what)
         {
             Px p = shot.At(x, y);
             int alpha = rgb == Plate ? 226 : 255;
             Check.True(Math.Abs(p.A - alpha) <= 3 && p.IsNear(rgb, 3), string.Format(CultureInfo.InvariantCulture,
                 "{0} at {1}, {2}: expected #{3:x6}, got {4}", what, x, y, rgb, p));
+        }
+
+        // A see-through colour on a solid one.
+        internal static uint Over(uint top, double opacity, uint below)
+        {
+            uint result = 0;
+            for (int shift = 16; shift >= 0; shift -= 8)
+                result = result << 8 | (uint)Math.Round((top >> shift & 255) * opacity + (below >> shift & 255) * (1 - opacity));
+            return result;
+        }
+
+        // The empty plate by day, on earth, on grass, on nothing, or on the edge between two of them.
+        private static bool IsPlateOnGround(Px p)
+        {
+            for (double part = 0; part <= 1; part += 0.05)
+            {
+                if (p.A >= 252 && p.IsNear(Over(Plate, 0.82, Over(Grass, part, Soil)), 5)) return true;
+                // Beside the grass, the plate lies on its own shadow, which covers about 37%.
+                double behind = part + 0.37 * (1 - part), alpha = 0.82 + 0.18 * behind;
+                uint ground = Over(Grass, part / behind, 0x0a1419);
+                if (Math.Abs(p.A - 255 * alpha) <= 8 && p.IsNear(Over(Plate, 0.82 / alpha, ground), 5)) return true;
+            }
+            return false;
         }
 
         // Pairs of x and y.
@@ -1365,7 +1461,7 @@ namespace Campfire.Tests
         // Draws a PlateText, checks that it fits, and returns the area of each line.
         private static List<Rect> Lines(string text)
         {
-            Shot shot = Draw(new ScreenModel { PlateText = text }, 4);
+            Shot shot = DrawOnPlate(new ScreenModel { PlateText = text });
             Rect all = FitsPlate(shot, "<" + text + ">");
             List<Rect> lines = new List<Rect>();
             Rect line = Rect.Empty;
@@ -1405,7 +1501,7 @@ namespace Campfire.Tests
             foreach (Rect area in new[] { new Rect(33, 91, 94, 26), new Rect(24, 100, 112, 8) })
                 shot.Each(area, delegate(Px p, int i)
                 {
-                    if (Math.Abs(p.A - 226) > 8 || !p.IsNear(Plate, 5))
+                    if (!IsPlateOnGround(p))
                         throw new Exception(what + ": the plate is not empty, " + p + " at " + shot.Place(i));
                 });
         }
@@ -1417,7 +1513,7 @@ namespace Campfire.Tests
             return -1;
         }
 
-        private static void IsSamePicture(Shot expected, Shot actual, string what)
+        internal static void IsSamePicture(Shot expected, Shot actual, string what)
         {
             int i = FirstDifference(expected, actual);
             if (i >= 0)
@@ -1425,7 +1521,7 @@ namespace Campfire.Tests
                     + " and " + actual.Pixel(i));
         }
 
-        private static void IsOtherPicture(Shot expected, Shot actual, string what)
+        internal static void IsOtherPicture(Shot expected, Shot actual, string what)
         {
             Check.True(FirstDifference(expected, actual) >= 0, what + ": the picture didn't change");
         }
@@ -1453,7 +1549,7 @@ namespace Campfire.Tests
 
         // ---- Parts
 
-        private static void IsMatrix(Matrix expected, Matrix actual, string what)
+        internal static void IsMatrix(Matrix expected, Matrix actual, string what)
         {
             const double noise = 1e-9;
             Check.True(Math.Abs(expected.M11 - actual.M11) < noise && Math.Abs(expected.M12 - actual.M12) < noise

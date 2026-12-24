@@ -57,7 +57,7 @@ namespace Campfire.Tests
         {
             ShapeIs(typeof(ScreenModel), "State", typeof(ScreenState), "Stage", typeof(Stage), "Logs", typeof(int),
                 "FiveHour", typeof(LimitView), "Weekly", typeof(LimitView), "PlateText", typeof(string),
-                "Message", typeof(string), "HoverText", typeof(string), "RingLeft", typeof(int),
+                "IsNight", typeof(bool), "Message", typeof(string), "HoverText", typeof(string), "RingLeft", typeof(int),
                 "RingTone", typeof(Tone));
         }
 
@@ -129,6 +129,7 @@ namespace Campfire.Tests
             Check.Equal(null, x.FiveHour, "FiveHour");
             Check.Equal(null, x.Weekly, "Weekly");
             Check.Equal(null, x.PlateText, "PlateText");
+            Check.Equal(false, x.IsNight, "IsNight");
             Check.Equal("", x.Message, "Message");
             Check.Equal("", x.HoverText, "HoverText");
             Check.Equal(0, x.RingLeft, "RingLeft");
