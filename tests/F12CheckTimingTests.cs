@@ -383,7 +383,7 @@ namespace Campfire.Tests
             Is(null, s, Min(2), "one tick past");
         }
 
-        public static void RuleThreeNeedsAFailedTestAndAGoodCheck()
+        public static void RuleThreeNeedsAFailedTest()
         {
             foreach (bool? starts in new bool?[] { null, false })
             {
@@ -391,14 +391,45 @@ namespace Campfire.Tests
                 s.CheckStartsWindow = starts;
                 Is(Min(5), s, T0, "test 3b " + starts);
             }
+        }
+
+        public static void NoWindowWhateverTheLastOutcome()
+        {
             foreach (CheckOutcome outcome in Enum.GetValues(typeof(CheckOutcome)))
             {
-                if (outcome == CheckOutcome.Ok) continue;
-                TimingState s = NoWindow();
+                TimingState s = WithResets(Min(2), T0.AddDays(5));
+                s.CheckStartsWindow = true;
                 s.LastOutcome = outcome;
-                s.Failures = 1;
-                Is(Min(5), s, T0, outcome.ToString());
+                s.Failures = outcome == CheckOutcome.Ok ? 0 : 1;
+                Is(null, s, Min(2) + Tick, outcome + ", window ended");
+                Is(null, s, T0.AddHours(7), outcome + ", hours later");
+                s.WokeUtc = T0.AddHours(7);
+                Is(null, s, T0.AddHours(7), outcome + ", woke");
+                s.AskedUtc = T0.AddHours(8);
+                Is(T0.AddHours(8), s, T0.AddHours(8), outcome + ", click");
             }
+        }
+
+        public static void WithoutAReadingTheOrdinaryRulesApply()
+        {
+            foreach (CheckOutcome outcome in Enum.GetValues(typeof(CheckOutcome)))
+            {
+                TimingState s = NoWindow();
+                s.LastGood = null;
+                s.LastOutcome = outcome;
+                s.Failures = outcome == CheckOutcome.Ok ? 0 : 2;
+                Is(Min(outcome == CheckOutcome.Ok ? 5 : 10), s, T0, outcome.ToString());
+                s.WokeUtc = Min(2);
+                Is(Min(2), s, Min(2), outcome + ", woke");
+            }
+        }
+
+        public static void AWindowResettingExactlyNowDoesNotRun()
+        {
+            TimingState s = WithResets(Min(2), null);
+            s.CheckStartsWindow = true;
+            Is(Min(2).AddSeconds(5), s, Min(2) - Tick, "one tick before the reset");
+            Is(null, s, Min(2), "exactly at the reset");
         }
 
         public static void AClickWorksWithoutAWindow()
@@ -705,6 +736,28 @@ namespace Campfire.Tests
                 Check.Equal(works ? "0 300 600 725 785 1085 1385 1685" : "0 300 600 725 785 1385",
                     app.Since(T0), "works " + works);
             }
+        }
+
+        public static void AnEveningWithoutInternetWhileTheWindowEnds()
+        {
+            App app = new App();
+            app.S.CheckStartsWindow = true;
+            app.Claude = delegate(DateTime now)
+            {
+                return now > T0 ? Result(CheckOutcome.NoLimits, null) : Good(now, Min(150), T0.AddDays(5));
+            };
+            app.RunUntil(T0.AddHours(8));
+            Check.Equal(Minutes(0, 5, 10, 20, 40, 80, 140), app.Since(T0), "no check after the window ended");
+
+            app.Lock();
+            app.RunUntil(T0.AddHours(9));
+            app.Unlock();
+            app.RunUntil(T0.AddHours(10));
+            Check.Equal(7, app.Checks.Count, "no check on unlocking");
+
+            app.Click();
+            app.RunUntil(T0.AddHours(12));
+            Check.Equal("36000", app.Since(T0.AddHours(10)), "one check for a click that fails");
         }
 
         public static void NoWindowFromAResetUntilAClickFindsOne()
