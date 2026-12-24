@@ -898,7 +898,8 @@ namespace Campfire.Tests
             using (var r = new AppRig(null))
             {
                 Forms.ContextMenuStrip menu = r.Menu;
-                Check.Equal("Check now|Sign in|Quit", string.Join("|", menu.Items.OfType<Forms.ToolStripMenuItem>()
+                Check.Equal("Check now|Animation|Always on top|Start with Windows|Reset position|Sign in|Quit",
+                    string.Join("|", menu.Items.OfType<Forms.ToolStripMenuItem>()
                     .Select(i => i.Text.Replace("&", ""))), "the menu");
                 r.End(Ok(r.Clock.Now, 20, r.Clock.Now.AddHours(3), 40, WeekEnds));
                 r.Clock.Now = r.Clock.Now.AddSeconds(70);
