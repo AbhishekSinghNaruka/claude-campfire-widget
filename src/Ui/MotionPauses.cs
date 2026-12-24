@@ -144,23 +144,23 @@ namespace Campfire
             }
         }
 
+        // The events may come on another thread.
         private void SetLocked(bool value)
         {
-            if (disposed) return;
-            locked = value;
-            Look();
-        }
-
-        // The events may come on another thread.
-        private void SessionSwitched(object sender, SessionSwitchEventArgs e)
-        {
-            Action what;
-            if (e.Reason == SessionSwitchReason.SessionLock) what = Lock;
-            else if (e.Reason == SessionSwitchReason.SessionUnlock) what = Unlock;
-            else return;
-
+            Action what = delegate
+            {
+                if (disposed) return;
+                locked = value;
+                Look();
+            };
             if (dispatcher.CheckAccess()) what();
             else dispatcher.BeginInvoke(what);
+        }
+
+        private void SessionSwitched(object sender, SessionSwitchEventArgs e)
+        {
+            if (e.Reason == SessionSwitchReason.SessionLock) Lock();
+            else if (e.Reason == SessionSwitchReason.SessionUnlock) Unlock();
         }
 
         private static MotionFacts LookAtWindows(IntPtr window, Rect picture)
