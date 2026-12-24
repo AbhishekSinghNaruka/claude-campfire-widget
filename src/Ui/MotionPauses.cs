@@ -166,7 +166,7 @@ namespace Campfire
         private static MotionFacts LookAtWindows(IntPtr window, Rect picture)
         {
             MotionFacts facts = new MotionFacts();
-            facts.Covered = IsCovered(picture, WindowsAbove(window));
+            facts.Covered = IsCovered(picture, WindowsAbove(window, Calls.GetCurrentProcessId()));
 
             Calls.PowerStatus power;
             facts.BatterySaver = Calls.GetSystemPowerStatus(out power) && power.SystemStatusFlag == 1;
@@ -178,10 +178,9 @@ namespace Campfire
         }
 
         // Where the other programs' solid windows above the widget are. Titles and names are never read.
-        private static List<Rect> WindowsAbove(IntPtr window)
+        internal static List<Rect> WindowsAbove(IntPtr window, uint own)
         {
             List<Rect> found = new List<Rect>();
-            uint own = Calls.GetCurrentProcessId();
             IntPtr other = window;
             for (int i = 0; i < 500; i++)
             {
