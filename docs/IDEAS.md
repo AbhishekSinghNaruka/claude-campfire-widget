@@ -24,7 +24,7 @@ Quick decisions that are good enough to build with now. The owner wants to look 
 | # | Decision for now | Decided | Why look again |
 |---|---|---|---|
 | R1 | Night runs from 6 PM to 6 AM on the laptop's clock | 24 Dec 2026 | The real sunset moves through the year. Fixed hours, hours you can set, or following the Windows dark theme are all possible |
-| R2 | The campfire moves in steps, about 5 or 6 pictures a second | 24 Dec 2026 | Smoother motion goes over the limit of 2% of one processor core. A higher limit, or a different way of drawing, could make it smoother |
+| R2 | The campfire moves in steps, about 5 or 6 pictures a second. The owner tried it: good enough for now | 24 Dec 2026 | Smoother motion goes over the limit of 2% of one processor core. A higher limit, or a different way of drawing, could make it smoother |
 
 To see the backgrounds move, open [backgrounds.html](backgrounds/backgrounds.html) in a browser.
 

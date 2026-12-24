@@ -99,7 +99,7 @@ If the sign-in has ended, the object goes still and a small **Sign in** button a
 
 ## 5. Position and controls
 
-- It starts at the top right of the laptop screen, 24 pixels from the edges. Drag it anywhere on either screen.
+- It starts at the top right of the main screen (the one Windows calls the main display), 24 pixels from the edges. Drag it anywhere on either screen.
 - It remembers its place separately for "laptop only" and "laptop plus monitor". If a screen is unplugged, it moves to one that is still on.
 - Normal windows cover it. It must stay visible when you press Win + D.
 - It never takes keyboard focus and doesn't appear in Alt + Tab.
@@ -263,7 +263,7 @@ Run it after a 5-hour reset, before using Claude anywhere, including any Claude 
 ### Laptop facts
 
 - Windows 11 Home, dark theme, India Standard Time, with a battery.
-- Laptop screen: 1920 × 1080, main screen. Monitor: 2560 × 1440, placed to the **left**, so its positions are negative numbers. Both are at 100% scaling, but handle other scaling too.
+- Laptop screen: 1920 × 1080. Monitor: 2560 × 1440, placed to the **left**. Either one can be the main screen, so positions can be negative numbers. Both are at 100% scaling, but handle other scaling too.
 
 ### Traps
 
