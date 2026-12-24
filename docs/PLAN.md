@@ -298,7 +298,7 @@ How F10 to F13 behave:
 - **F10, the log** takes only a time and an outcome or the answer of test 3b, never free text, so nothing private can get in. It keeps the newest 500 lines at most.
 - **F11, no sign-in** (seen on 24 December 2026 with an empty profile): exit code 0, an `assistant` line with `local_command_run.command` = `usage` but no `usage_report`, and a `result` line without `credential_expires_at`. Both missing means `SignInEnded`. Only one missing means `ReportChanged`. A report from a sign-in that ran out by itself has not been seen yet.
 - **F11, too old:** the version number of the file `claude.exe` is below 2.1.318. It is read without starting the program.
-- **F11, its own processes:** each one runs in a Windows job that ends with the widget, so only processes the widget started can be stopped, together with anything they started. Their output is never logged.
+- **F11, its own processes:** each one runs in a Windows job that ends with the widget, so only processes the widget started can be stopped, together with anything they started. Their output is never logged. The sign-in is different: only Claude Code itself is in its job, because the browser it opens belongs to the owner and must never be closed.
 
 A worker who needs a change here asks the orchestrator, who changes this section first.
 
