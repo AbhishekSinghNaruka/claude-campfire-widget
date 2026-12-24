@@ -7,7 +7,7 @@ using System.Text;
 namespace Campfire
 {
     // "Start with Windows": one shortcut in the user's Startup folder, the only thing the widget
-    // writes outside its own folder. No registry, scheduled task or service.
+    // writes outside its own folder. Nothing else in Windows is changed.
     public sealed class StartWithWindows
     {
         private readonly string link;     // null when Windows gives no Startup folder
