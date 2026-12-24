@@ -257,9 +257,13 @@ namespace Campfire
         private void PutAboveDesktop(IntPtr desktop)
         {
             if (IsTopmost(handle)) Native.SetWindowPos(handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0, InPlace);
-            IntPtr above = Native.GetWindow(desktop, Native.GW_HWNDPREV);
-            if (above == handle) return;
-            Native.SetWindowPos(handle, above == IntPtr.Zero ? Native.HWND_TOP : above, 0, 0, 0, 0, InPlace);
+            // The window found can move before SetWindowPos uses it, so look again until the widget is in place.
+            for (int i = 0; i < 5; i++)
+            {
+                IntPtr above = Native.GetWindow(desktop, Native.GW_HWNDPREV);
+                if (above == handle) return;
+                Native.SetWindowPos(handle, above == IntPtr.Zero ? Native.HWND_TOP : above, 0, 0, 0, 0, InPlace);
+            }
         }
 
         private void PutInOrder()
