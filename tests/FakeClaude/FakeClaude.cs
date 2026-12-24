@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -22,11 +23,16 @@ namespace Campfire.FakeClaude
     /// It leaves files there too: alive-KIND-ID exists exactly as long as the process does, run-KIND-ID.txt says
     /// how it was started, and finished-KIND-ID.txt when it was done. A file named "stop" ends every copy,
     /// "end-signin" ends a sign-in, and no copy lives longer than 20 seconds.
+    /// Started with "widget", it plays the widget instead: it uses the real ClaudeRunner from the test program.
     /// </summary>
     internal static class FakeClaudeProgram
     {
         public const string Secret = "F11-MADE-UP-SECRET";
         private const int LongestLife = 20000;
+
+        // Settings that must go or stay. The owner's own values are never written down.
+        private static readonly string[] Watched =
+            { "NODE_OPTIONS", "BUN_OPTIONS", "NODE_TLS_REJECT_UNAUTHORIZED", "HTTPS_PROXY", "NODE_EXTRA_CA_CERTS" };
 
         private static readonly Stopwatch Life = Stopwatch.StartNew();
         private static string folder;
@@ -43,7 +49,7 @@ namespace Campfire.FakeClaude
             string first = args.Length == 0 ? "" : args[0];
             if (first == "warm") return 0;
             folder = AppDomain.CurrentDomain.BaseDirectory;
-            kind = first == "auth" ? "signin" : first == "child" || first == "other" ? first : "check";
+            kind = first == "auth" ? "signin" : first == "child" || first == "other" || first == "widget" ? first : "check";
             string id = kind + "-" + Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture);
 
             // Windows deletes this file when the process ends, however it ends.
@@ -52,9 +58,11 @@ namespace Campfire.FakeClaude
             {
                 if (kind == "child" || kind == "other") { Hold(-1); return 0; }
 
+                if (kind == "widget") { PlayWidget(args); return 0; }
+
                 Dictionary<string, string> plan = ReadPlan();
-                if (plan.ContainsKey("child")) StartChild(plan["child"] == "quiet");
-                WriteWhole("run-" + id + ".txt", Describe(args));
+                string child = plan.ContainsKey("child") ? StartChild(plan["child"] == "quiet") : "";
+                WriteWhole("run-" + id + ".txt", Describe(args) + "child=" + child + "\n");
 
                 Stream error = Console.OpenStandardError();
                 byte[] noise = Encoding.ASCII.GetBytes(Secret + "\n");
@@ -108,7 +116,7 @@ namespace Campfire.FakeClaude
         }
 
         // Without the shell, the copy inherits this program's output and keeps it open. With it, it doesn't.
-        private static void StartChild(bool quiet)
+        private static string StartChild(bool quiet)
         {
             var start = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "child");
             start.UseShellExecute = quiet;
@@ -116,9 +124,25 @@ namespace Campfire.FakeClaude
             start.WindowStyle = ProcessWindowStyle.Hidden;
             using (Process child = Process.Start(start))
             {
-                string alive = Path.Combine(folder, "alive-child-" + child.Id.ToString(CultureInfo.InvariantCulture));
-                while (!File.Exists(alive) && Life.ElapsedMilliseconds < LongestLife) Thread.Sleep(10);
+                string id = child.Id.ToString(CultureInfo.InvariantCulture);
+                while (!File.Exists(Path.Combine(folder, "alive-child-" + id)) && Life.ElapsedMilliseconds < LongestLife)
+                    Thread.Sleep(10);
+                return id;
             }
+        }
+
+        // widget, the test program, then the program, profile folder and work folder for ClaudeRunner.
+        private static void PlayWidget(string[] args)
+        {
+            Type type = Assembly.LoadFrom(args[1]).GetType("Campfire.ClaudeRunner", true);
+            object runner = Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.NonPublic, null,
+                new object[] { args[2], args[3], args[4], TimeSpan.FromSeconds(30) }, CultureInfo.InvariantCulture);
+            type.GetMethod("StartSignIn").Invoke(runner, null);
+            var check = new Thread(delegate() { type.GetMethod("Check").Invoke(runner, null); });
+            check.IsBackground = true;
+            check.Start();
+            Hold(-1);
+            GC.KeepAlive(runner);
         }
 
         private static string Describe(string[] args)
@@ -135,7 +159,9 @@ namespace Campfire.FakeClaude
             {
                 string name = ((string)variable.Key).ToUpperInvariant();
                 bool expected = name == "CLAUDE_CONFIG_DIR" || name.StartsWith("DISABLE_") || name.Contains("F11TEST");
-                if (expected || name.StartsWith("CLAUDE") || name.StartsWith("ANTHROPIC"))
+                if (Array.IndexOf(Watched, name) >= 0)
+                    expected = ((string)variable.Value).StartsWith("made-up");
+                if (expected || Array.IndexOf(Watched, name) >= 0 || name.StartsWith("CLAUDE") || name.StartsWith("ANTHROPIC"))
                     text.Append("env=").Append(name).Append('=').Append(expected ? variable.Value : "(hidden)").Append('\n');
             }
             return text.ToString();
