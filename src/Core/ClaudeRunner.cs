@@ -20,6 +20,10 @@ namespace Campfire
         private const int MostCharacters = 5000000;
         private static readonly Version OldestVersion = new Version(2, 1, 318);
 
+        // These could load foreign code into Claude Code or switch off its certificate checks.
+        private static readonly string[] UnsafeVariables =
+            { "NODE_OPTIONS", "BUN_OPTIONS", "NODE_TLS_REJECT_UNAUTHORIZED" };
+
         private readonly string program, profileFolder, workFolder;
         private readonly TimeSpan limit;
 
@@ -157,6 +161,9 @@ namespace Campfire
                 }
             }
 
+            // Cleaning up takes a moment, in which a newer sign-in or Dispose may have come.
+            // The event is raised outside the lock, so its handler can't block the runner.
+            lock (gate) if (number != signInNumber) endedByItself = false;
             Action finished = SignInFinished;
             if (endedByItself && finished != null) finished();
         }
@@ -187,8 +194,10 @@ namespace Campfire
             try
             {
                 FileVersionInfo file = FileVersionInfo.GetVersionInfo(program);
-                if (string.IsNullOrWhiteSpace(file.FileVersion)) return false;
-                return new Version(file.FileMajorPart, file.FileMinorPart, file.FileBuildPart) < OldestVersion;
+                Version readable;
+                if (!Version.TryParse(file.FileVersion, out readable)) return false;
+                var version = new Version(file.FileMajorPart, file.FileMinorPart, file.FileBuildPart);
+                return version != new Version(0, 0, 0) && version < OldestVersion;
             }
             catch (Exception) { return false; }   // no readable version: the check itself will tell
         }
@@ -220,7 +229,8 @@ namespace Campfire
             foreach (string name in new ArrayList(start.EnvironmentVariables.Keys))
             {
                 if (name.StartsWith("CLAUDE", StringComparison.OrdinalIgnoreCase)
-                    || name.StartsWith("ANTHROPIC", StringComparison.OrdinalIgnoreCase))
+                    || name.StartsWith("ANTHROPIC", StringComparison.OrdinalIgnoreCase)
+                    || Array.Exists(UnsafeVariables, name.ToUpperInvariant().Equals))
                     start.EnvironmentVariables.Remove(name);
             }
             start.EnvironmentVariables["CLAUDE_CONFIG_DIR"] = profileFolder;
