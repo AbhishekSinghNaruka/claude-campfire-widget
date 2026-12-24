@@ -68,6 +68,7 @@ namespace Campfire
         public event Action<Point> MenuRequested;
         public event Action Moved;
         public event Action ScreensChanged;
+        public event Action Closed;                    // something other than Dispose closed the window
 
         public WidgetWindow(FrameworkElement picture, Rect signInArea)
         {
@@ -103,7 +104,7 @@ namespace Campfire
             foregroundChanged = OnForegroundChanged;
 
             source.AddHook(OnMessage);
-            source.Disposed += delegate { Dispose(); };    // also when something else closes the window
+            source.Disposed += delegate { OnSourceClosed(); };
             MoveToStart();
         }
 
@@ -185,6 +186,13 @@ namespace Campfire
             holder.Children.Clear();                   // the picture can be used again
             handle = IntPtr.Zero;
             source.Dispose();
+        }
+
+        private void OnSourceClosed()
+        {
+            if (disposed) return;                      // the app's own Dispose
+            Dispose();
+            Raise(Closed);
         }
 
         // ---- Pure functions ----
