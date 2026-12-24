@@ -284,16 +284,14 @@ namespace Campfire.Tests
                 Check.True(good.Contains("111.5") && good.Contains("222.5") && good.Contains("victim"), "places in file");
                 var changes = new List<string[]>();
                 foreach (string number in new string[] { "111.5", "222.5" })
-                    foreach (string bad in new string[] { "100001", "-100001", "1e999", "-1e999", "NaN", "\"x\"", "null" })
+                    foreach (string bad in new string[] { "100001", "-100001", "\"NaN\"", "\"x\"", "null" })
                         changes.Add(new string[] { number, bad });
                 changes.Add(new string[] { "victim", "" });
                 changes.Add(new string[] { "victim", "   " });
                 foreach (string[] change in changes)
                 {
-                    File.WriteAllText(path, good.Replace(change[0], change[1]));
+                    File.WriteAllText(path, Valid(good.Replace(change[0], change[1])));
                     Settings loaded = new Store(root).LoadSettings();
-                    // NaN and 1e999 may make the whole file unreadable, which gives the defaults.
-                    if ((change[1] == "NaN" || change[1].EndsWith("1e999")) && loaded.Places.Count == 0) continue;
                     string what = change[0] + " -> <" + change[1] + ">";
                     Check.Equal(1, loaded.Places.Count, "places after " + what);
                     Check.Equal(new Point(100000, -100000), loaded.Places["good"], "good place after " + what);
@@ -410,8 +408,9 @@ namespace Campfire.Tests
                 string good = SaveKnown(root);
                 foreach (string number in new string[] { "11.5", "22.25" })
                 {
-                    foreach (string bad in new string[] { "1e999", "-1e999", "NaN", "-1", "-0.001", "\"x\"", "null", "true" })
-                        Check.True(Load(root, good.Replace(number, bad)) == null, number + " -> " + bad);
+                    foreach (string bad in new string[] { number, "\"1e999\"", "\"-1e999\"", "\"NaN\"", "\"-1\"",
+                        "\"-0.001\"", "\"Infinity\"", "\"\"", "\"1,5\"", "\"x\"", "null", "true" })
+                        Check.True(Load(root, WithPercent(good, number, bad)) == null, number + " -> " + bad);
                     Check.True(Load(root, Without(good, number, false)) == null, "no percentage " + number);
                 }
                 Check.True(Load(root, Without(good, "22.25", true)) == null, "no Weekly");
@@ -427,14 +426,55 @@ namespace Campfire.Tests
             });
         }
 
+        public static void AMissingNameIsNotTheSameAsASavedNull()
+        {
+            InNewFolder(root =>
+            {
+                string good = SaveKnown(root);
+                Check.True(Load(root, WithoutName(good, null, "FiveHour")) == null, "FiveHour name missing");
+                Check.True(Load(root, WithoutName(good, "FiveHour", "ResetsAtUtc")) == null, "5-hour ResetsAtUtc missing");
+                Check.True(Load(root, WithoutName(good, "Weekly", "ResetsAtUtc")) == null, "weekly ResetsAtUtc missing");
+
+                LastData expected = Known();
+                expected.Reading.FiveHour.ResetsAtUtc = null;
+                Same(expected, Load(root, WithTime(good, Time(2), "null")), "5-hour ResetsAtUtc saved null");
+                expected = Known();
+                expected.Reading.Weekly.ResetsAtUtc = null;
+                Same(expected, Load(root, WithTime(good, Time(3), "null")), "weekly ResetsAtUtc saved null");
+
+                expected = Known();
+                expected.Reading.FiveHour = null;
+                Check.True(new Store(root).SaveLast(expected), "save without a 5-hour window");
+                Same(expected, new Store(root).LoadLast(Now), "FiveHour saved null");
+            });
+        }
+
+        public static void SeventeenDigitsComeBackExactly()
+        {
+            InNewFolder(root =>
+            {
+                LastData saved = Known();
+                saved.Reading.FiveHour.UsedPercent = 0.1 + 0.2;
+                saved.Reading.Weekly.UsedPercent = 99.999999999999986;
+                saved.Reading.ModelWeekly[0].UsedPercent = 33.333333333333336;
+                saved.Five.UsedAtStart = 14.285714285714286;
+                saved.Week.LastUsed = 66.666666666666671;
+                Check.True(new Store(root).SaveLast(saved), "save");
+                Check.True(File.ReadAllText(Path.Combine(root, "last.json")).Contains("\"0.30000000000000004\""),
+                    "percentage is not saved as G17 text");
+                Same(saved, new Store(root).LoadLast(Now), "17 digits");
+            });
+        }
+
         public static void BadExtrasAreLeftOut()
         {
             InNewFolder(root =>
             {
                 string good = SaveKnown(root);
                 foreach (string text in new string[] {
-                    good.Replace("33.125", "-1"), good.Replace("33.125", "\"x\""),
-                    good.Replace("33.125", "null"), Without(good, "33.125", false),
+                    WithPercent(good, "33.125", "\"1e999\""), WithPercent(good, "33.125", "\"-1\""),
+                    WithPercent(good, "33.125", "\"x\""), WithPercent(good, "33.125", "33.125"),
+                    WithPercent(good, "33.125", "null"), Without(good, "33.125", false),
                     WithTime(good, Time(4), "\"soon\""), WithTime(good, Time(4), "\"1999-01-01T00:00:00.0000000Z\"") })
                 {
                     LastData expected = Known();
@@ -442,17 +482,22 @@ namespace Campfire.Tests
                     Same(expected, Load(root, text), "bad one-model limit");
                 }
                 foreach (string text in new string[] {
-                    good.Replace("55.5", "\"x\""), Without(good, "55.5", false),
-                    WithTime(good, Time(7), "\"soon\""), WithTime(good, Time(7), "null"),
-                    Without(good, "55.5", true) })
+                    WithPercent(good, "55.5", "\"x\""), WithPercent(good, "55.5", "\"1e999\""),
+                    WithPercent(good, "55.5", "\"-1\""), WithPercent(good, "57.5", "\"-1\""),
+                    Without(good, "55.5", false), WithTime(good, Time(7), "\"soon\""),
+                    WithTime(good, Time(7), "null"), Without(good, "55.5", true) })
                 {
                     LastData expected = Known();
                     expected.Five = null;
                     Same(expected, Load(root, text), "bad 5-hour forecast");
                 }
-                LastData noWeek = Known();
-                noWeek.Week = null;
-                Same(noWeek, Load(root, good.Replace("66.5", "\"x\"")), "bad week forecast");
+                foreach (string text in new string[] { WithPercent(good, "66.5", "\"x\""),
+                    WithPercent(good, "66.5", "\"-1\""), WithPercent(good, "67.5", "\"-1\"") })
+                {
+                    LastData noWeek = Known();
+                    noWeek.Week = null;
+                    Same(noWeek, Load(root, text), "bad week forecast");
+                }
                 foreach (string bad in new string[] { "\"soon\"", "5", "true" })
                 {
                     LastData expected = Known();
@@ -729,7 +774,8 @@ namespace Campfire.Tests
         {
             Check.True(new Store(root).SaveLast(Known()), "save");
             string text = File.ReadAllText(Path.Combine(root, "last.json"));
-            foreach (string part in new string[] { "11.5", "22.25", "33.125", "55.5", "66.5", Iso(Time(1)), Iso(Time(2)) })
+            foreach (string part in new string[] { "\"11.5\"", "\"22.25\"", "\"33.125\"", "\"55.5\"",
+                "\"57.5\"", "\"66.5\"", "\"67.5\"", Iso(Time(1)), Iso(Time(2)) })
                 Check.True(text.Contains(part), "last.json does not contain " + part);
             Same(Known(), new Store(root).LoadLast(Now), "known data");
             return text;
@@ -746,7 +792,31 @@ namespace Campfire.Tests
         {
             var value = new Regex("\"" + Regex.Escape(Iso(time)) + "[^\"]*\"");
             Check.True(value.IsMatch(json), "time not found in last.json");
-            return value.Replace(json, replacement);
+            return Valid(value.Replace(json, replacement));
+        }
+
+        // Replaces the whole quoted percentage, quotes included.
+        private static string WithPercent(string json, string number, string replacement)
+        {
+            string quoted = "\"" + number + "\"";
+            Check.True(json.Contains(quoted), "percentage not found in last.json: " + number);
+            return Valid(json.Replace(quoted, replacement));
+        }
+
+        // Throws unless the changed file is still JSON, so a test can't pass only because it broke the file.
+        private static string Valid(string json)
+        {
+            new JavaScriptSerializer().DeserializeObject(json);
+            return json;
+        }
+
+        private static string WithoutName(string json, string parent, string name)
+        {
+            var serializer = new JavaScriptSerializer();
+            var tree = (Dictionary<string, object>)serializer.DeserializeObject(json);
+            var map = parent == null ? tree : (Dictionary<string, object>)tree[parent];
+            Check.True(map.Remove(name), "no name " + name + " in last.json");
+            return serializer.Serialize(tree);
         }
 
         // Removes the entry with this number or time, or the whole object that holds it.
