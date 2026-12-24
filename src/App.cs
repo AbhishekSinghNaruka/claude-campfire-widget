@@ -17,7 +17,16 @@ namespace Campfire
         private static int Main(string[] args)
         {
             // Taken before any window exists. A second copy ends without a word.
-            using (var onlyCopy = new Mutex(false, @"Local\ClaudeCampfire"))
+            Mutex mutex;
+            try
+            {
+                mutex = new Mutex(false, @"Local\ClaudeCampfire");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return 0;                              // a copy run as administrator holds it
+            }
+            using (Mutex onlyCopy = mutex)
             {
                 if (!Take(onlyCopy)) return 0;
                 try
@@ -85,7 +94,11 @@ namespace Campfire
             window.SignInRequested += delegate { menu.Choose(0); };
             window.MenuRequested += menu.Open;
             window.Closed += End;
-            menu.Changed += ShowSample;
+            menu.Changed += delegate
+            {
+                ShowSample();
+                GC.Collect();                          // the old picture's parts, so that memory stays under the limit
+            };
             menu.AnimationChanged += SetAnimation;
             menu.AlwaysOnTopChanged += delegate(bool on) { window.AlwaysOnTop = on; };
             menu.ResetPositionRequested += window.MoveToStart;
