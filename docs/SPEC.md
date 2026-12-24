@@ -8,7 +8,7 @@ Version 1.1, 22 December 2026. The design is final and the first test has passed
 
 See your Claude 5-hour and weekly usage on your Windows laptop without opening Claude, with nothing sent to anyone except Anthropic.
 
-**It works if** you can tell in two seconds how much is left, when it resets, and whether you'll run out first.
+**It works if** you can tell in two seconds how much is left, when it resets, and when it is running low.
 
 ## 2. Main decisions
 
@@ -37,7 +37,7 @@ The widget is one small object with no box around it, floating on the wallpaper.
 - **Fire size:** the 5-hour limit left.
 - **Logs:** the week left, in 7 logs. Each is one seventh of the limit, and a part-used log still shows.
 - **Ground and sky:** the campfire stands in a small forest clearing: grass, earth, stones, a mushroom and pine trees. By day there is a cloud. At night there are stars, a moon and warm firelight on the ground, which shrinks with the fire. Night is 6 PM to 6 AM on your laptop's clock. The wallpaper still shows all around it, and nothing in the ground or sky moves or means anything. (Chosen 24 December 2026.)
-- **On hover:** exact reset times and the message described under "The bottom line".
+- **On hover:** three short lines: "5-hour reset 01:10", "Weekly reset Mon 13:30" and "Last good check 23:14". The percentages and the run-out forecast are left out, because the owner found them confusing there. Problems come first, as described under "The bottom line".
 - **Percentage:** what is **left**, because these objects run down as you use Claude. Claude's own meter shows what is used, so 16% there is 84% here.
 - **Number colour:** white, amber at 25% left, red at 10% left. The object changes too, so colour is never the only clue.
 - **Times:** your Windows time zone and clock format. Under 24 hours away shows the time; further away adds the day.
@@ -67,7 +67,9 @@ The mascot is a small blocky orange character drawn for this widget and inspired
 
 ### The bottom line
 
-Only one message shows at a time. The first that applies wins:
+While all is well, the hover text has only the three lines above, and messages 2, 3, 4 and 6 are worked out but not shown (owner, 24 Dec 2026). A problem (1), "Reset due, checking" and the sign-in reminder (5) show as a first line. When the numbers on the campfire are faded, the hover text still gives the percentages.
+
+Only one message applies at a time. The first that applies wins:
 
 1. Can't update: "No internet. These numbers are from 4:51 PM"
 2. Limit reached: "5-hour limit reached. Weekly still has 55% left"
@@ -90,7 +92,7 @@ If the sign-in has ended, the object goes still and a small **Sign in** button a
 
 | Situation | What you see |
 |---|---|
-| No 5-hour window running | 100% left and no reset time. Hover says "Starts with your next message" |
+| No 5-hour window running | 100% left and no reset time. Hover says "5-hour starts with your next message" |
 | Limit reached | Mascot exhausted, 0%, and that limit's reset time turns bright |
 | Last good check over 20 minutes old | Object fades and shows the time of the numbers |
 | A reset time passes before a new check | "Reset due, checking". It never assumes 0% |

@@ -279,6 +279,7 @@ How F02 to F05 behave where the spec leaves room (their classes are `public stat
 - **F05, faded:** when the last good check is over 20 minutes old, or a reset time has passed. The plate then shows "From 4:51 PM" or "Reset due, checking" in place of the percentages, which stay in the hover text. F14 must check `State`, because `RingLeft` keeps its last value.
 - **F05, forecast:** counted from `Reading.TakenAtUtc`. The time shown is always after now and before the reset. If rounding makes that impossible, the message gives the percentage left instead.
 - **F05, order when both limits apply:** the one with less left is named, and a tie goes to the 5-hour limit.
+- **F05, hover text (changed 24 Dec 2026):** while the numbers are live and the last check worked: "5-hour reset 01:10", "Weekly reset Mon 13:30", "Last good check 23:14", with the sign-in reminder first when it applies. Without a 5-hour window: "5-hour starts with your next message". A limit for one model keeps its percentage, because the campfire doesn't show it.
 
 How F06 to F08 share the screen:
 
