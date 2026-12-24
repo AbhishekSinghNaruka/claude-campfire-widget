@@ -79,7 +79,7 @@ namespace Campfire
         private CheckResult RunCheck()
         {
             Stopwatch clock = Stopwatch.StartNew();
-            Child child = TryStart(CheckArguments, MostCharacters);
+            Child child = TryStart(CheckArguments, MostCharacters, true);
             if (child == null) return Without(CheckOutcome.Failed);
 
             bool finished;
@@ -132,7 +132,8 @@ namespace Campfire
             try
             {
                 // Nothing of the output is kept: it may hold a sign-in address.
-                child = TryStart(SignInArguments, 0);
+                // The sign-in may open the owner's browser, which must never be closed with it.
+                child = TryStart(SignInArguments, 0, false);
                 if (child == null) return;
                 lock (gate)
                 {
@@ -145,8 +146,6 @@ namespace Campfire
                     endedByItself = number == signInNumber;
                     if (endedByItself) signIn = null;
                 }
-                // The sign-in may have opened the owner's browser, which must then stay open.
-                if (endedByItself) child.LetGo();
             }
             finally
             {
@@ -195,7 +194,7 @@ namespace Campfire
         }
 
         // Null when the program can't be started, whatever the reason.
-        private Child TryStart(string arguments, int mostCharacters)
+        private Child TryStart(string arguments, int mostCharacters, bool holdChildren)
         {
             try
             {
@@ -210,7 +209,7 @@ namespace Campfire
                 start.StandardOutputEncoding = new UTF8Encoding(false);
                 start.StandardErrorEncoding = new UTF8Encoding(false);
                 SetEnvironment(start);
-                return new Child(start, mostCharacters);
+                return new Child(start, mostCharacters, holdChildren);
             }
             catch (Exception) { return null; }
         }
@@ -246,10 +245,10 @@ namespace Campfire
             private readonly Pipe output, errors;
             private bool closed;
 
-            public Child(ProcessStartInfo start, int mostCharacters)
+            public Child(ProcessStartInfo start, int mostCharacters, bool holdChildren)
             {
                 process = Process.Start(start);
-                job = Job.TryMake(process);
+                job = Job.TryMake(process, holdChildren);
                 output = new Pipe(process.StandardOutput, mostCharacters, Stop);
                 errors = new Pipe(process.StandardError, 0, null);
             }
@@ -279,7 +278,7 @@ namespace Campfire
                 return (int)Math.Max(0, Math.Min(int.MaxValue, time.TotalMilliseconds));
             }
 
-            // Ends the program and everything it started.
+            // Ends the program, and what it started if the job holds that too.
             public void Stop()
             {
                 lock (stopGate)
@@ -290,12 +289,6 @@ namespace Campfire
                     catch (InvalidOperationException) { }                 // it has ended already
                     catch (System.ComponentModel.Win32Exception) { }      // it is ending now
                 }
-            }
-
-            // Programs it started may live on after it.
-            public void LetGo()
-            {
-                if (job != null) job.LetGo();
             }
 
             public void Dispose()
@@ -374,20 +367,20 @@ namespace Campfire
         {
             private const int ExtendedLimits = 9;
             private const uint KillOnClose = 0x2000;
+            private const uint ChildrenStayOut = 0x1000;   // JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK
 
             private Job() : base(true) { }
 
-            public static Job TryMake(Process process)
+            public static Job TryMake(Process process, bool holdChildren)
             {
                 Job job = CreateJobObject(IntPtr.Zero, null);
-                if (!job.IsInvalid && job.SetFlags(KillOnClose)
+                if (!job.IsInvalid && job.SetFlags(holdChildren ? KillOnClose : KillOnClose | ChildrenStayOut)
                     && AssignProcessToJobObject(job, process.Handle)) return job;
                 job.Dispose();
                 return null;
             }
 
             public void End() { TerminateJobObject(this, 1); }
-            public void LetGo() { SetFlags(0); }
 
             private bool SetFlags(uint flags)
             {
