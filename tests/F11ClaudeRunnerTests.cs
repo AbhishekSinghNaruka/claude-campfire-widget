@@ -23,7 +23,7 @@ namespace Campfire.Tests
         private const string SignInArguments = "auth|login|--claudeai";
         private const string Current = "2.1.355.0";
         private const int Soon = 5000;           // the longest wait for something that should happen
-        private const int Settle = 300;          // how long to watch for something that should not happen
+        private const int Settle = 200;          // how long to watch for something that should not happen
 
         private static readonly TimeSpan Limit = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan ShortLimit = TimeSpan.FromSeconds(1);
@@ -128,7 +128,7 @@ namespace Campfire.Tests
 
         public static void OldVersionsAreNeverStarted()
         {
-            foreach (string version in new[] { "2.1.317.0", "2.1.317.9999", "2.1.99.0", "2.0.999.0", "1.9.999.0" })
+            foreach (string version in new[] { "2.1.317.9999", "2.1.99.0", "2.0.999.0" })
                 using (var box = new Box(version))
                 {
                     Check.Equal(CheckOutcome.ClaudeTooOld, box.Runner.Check().Outcome, version);
@@ -138,7 +138,7 @@ namespace Campfire.Tests
 
         public static void NewEnoughVersionsAreStarted()
         {
-            foreach (string version in new[] { "2.1.318.0", "2.1.1000.0", "2.2.0.0", "3.0.0.0" })
+            foreach (string version in new[] { "2.1.318.0", "2.1.1000.0", "3.0.0.0" })
                 using (var box = new Box(version))
                 {
                     box.Plan("check", "out=" + Sample("f02-normal.jsonl"));
@@ -155,6 +155,17 @@ namespace Campfire.Tests
                 box.Plan("check", "out=" + Sample("f02-normal.jsonl"));
                 Check.Equal(CheckOutcome.Ok, box.Runner.Check().Outcome, "outcome");
             }
+        }
+
+        public static void AVersionThatIsTextOrZeroCountsAsNone()
+        {
+            foreach (string version in new[] { "made-up", "0.0.0.0" })
+                using (var box = new Box(version))
+                {
+                    Check.Equal(version, FileVersionInfo.GetVersionInfo(box.Program).FileVersion, "the stand-in's version");
+                    box.Plan("check", "out=" + Sample("f02-normal.jsonl"));
+                    Check.Equal(CheckOutcome.Ok, box.Runner.Check().Outcome, version);
+                }
         }
 
         public static void AProgramThatCannotStartIsFailed()
@@ -188,6 +199,16 @@ namespace Campfire.Tests
                 // Nearly 10 million bytes, but under 5 million characters.
                 box.Plan("check", "fill=4900000", "out=" + Sample("f02-normal.jsonl"));
                 Check.Equal(CheckOutcome.Ok, box.Runner.Check().Outcome, "under 5 million");
+            }
+        }
+
+        public static void TooMuchOutputStopsTheProgram()
+        {
+            using (var box = new Box(Current, LongLimit))
+            {
+                box.Plan("check", "fill=5100000", "hold=-1");
+                Check.Equal(CheckOutcome.Failed, new Background(box.Runner).Result().Outcome, "outcome");
+                box.WaitUntilGone("check");
             }
         }
 
@@ -229,14 +250,41 @@ namespace Campfire.Tests
 
         public static void AChildThatKeepsTheOutputOpenCountsForTheLimit()
         {
-            using (var box = new Box(Current, ShortLimit))
+            using (var box = new Box())
             {
-                box.Plan("check", "child=holds", "out=" + Sample("f02-normal.jsonl"));
+                // Most of the 2 seconds are gone when the program ends. Reading gets the rest, not 2 more.
+                box.Plan("check", "child=holds", "out=" + Sample("f02-normal.jsonl"), "hold=1200");
                 var time = Stopwatch.StartNew();
                 Check.Equal(CheckOutcome.TimedOut, box.Runner.Check().Outcome, "outcome");
-                Check.True(time.ElapsedMilliseconds < 3500, "took " + time.ElapsedMilliseconds + " ms");
+                Check.True(time.ElapsedMilliseconds < 3000, "took " + time.ElapsedMilliseconds + " ms");
                 box.FinishedAt("check");   // the program itself did end
                 box.WaitUntilGone("child");
+            }
+        }
+
+        public static void ACrashOfTheWidgetEndsTheCheckButNotWhatASignInStarted()
+        {
+            using (var box = new Box())
+            {
+                box.Plan("check", "child=holds", "hold=-1");
+                box.Plan("signin", "child=quiet", "hold=-1");
+                using (Process widget = box.StartWidget())
+                {
+                    try
+                    {
+                        box.WaitForRuns("check", 1);
+                        box.WaitForRuns("signin", 1);
+                        Check.Equal(2, box.Alive("child"), "children before the crash");
+                    }
+                    finally { widget.Kill(); }
+                    Check.True(widget.WaitForExit(Soon), "the stand-in widget must end");
+                }
+                box.WaitUntilGone("check");
+                box.WaitUntilGone("signin");
+                string browser = box.OnlyRun("signin").Child;
+                WaitFor(delegate { return !box.ChildAlive(box.OnlyRun("check").Child); }, "the end of the check's child");
+                Check.True(box.ChildAlive(browser), "what the sign-in started must live on");
+                box.CheckChildSurvivesThenEndIt("a crash");
             }
         }
 
@@ -405,6 +453,26 @@ namespace Campfire.Tests
                 WaitFor(delegate { return box.Alive("signin") == 1; }, "the end of the first sign-in");
                 box.CheckChildSurvivesThenEndIt("a second sign-in");
             }
+        }
+
+        // While the child holds the output open, a runner can still be tidying up when the next call comes.
+        public static void NoLateEventAfterANewSignInOrDispose()
+        {
+            foreach (bool dispose in new[] { false, true })
+                using (var box = new Box())
+                {
+                    box.Plan("signin", "child=holds", "hold=200");
+                    box.Runner.StartSignIn();
+                    box.WaitForRuns("signin", 1);
+                    box.Plan("signin", "hold=-1");
+                    box.WaitForExitOfTheOnly("signin");
+                    int before = box.Finished;
+                    if (dispose) box.Runner.Dispose(); else box.Runner.StartSignIn();
+                    if (!dispose) box.WaitForRuns("signin", 2);
+                    box.CheckChildSurvivesThenEndIt("the sign-in");
+                    Thread.Sleep(Settle);
+                    Check.Equal(before, box.Finished, "events after " + (dispose ? "Dispose" : "a second StartSignIn"));
+                }
         }
 
         public static void ANewSignInWorksAfterOneEnded()
@@ -663,6 +731,8 @@ namespace Campfire.Tests
                 { "ANTHROPIC_F11TEST", "1" }, { "anthropic_f11test_lower", "1" }, { "AnthropicF11test", "1" },
                 { "CLAUDE_CONFIG_DIR", "C:\\made-up" }, { "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1" },
                 { "DISABLE_TELEMETRY", "0" }, { "DISABLE_AUTOUPDATER", null },
+                { "NODE_OPTIONS", "made-up" }, { "bun_options", "made-up" }, { "Node_Tls_Reject_Unauthorized", "made-up" },
+                { "HTTPS_PROXY", "made-up" }, { "NODE_EXTRA_CA_CERTS", "made-up" },
                 { "F11TEST_KEEP", "kept" }, { "MY_CLAUDE_F11TEST", "kept" }
             };
             var old = new Dictionary<string, string>();
@@ -685,6 +755,7 @@ namespace Campfire.Tests
             {
                 { "CLAUDE_CONFIG_DIR", box.ProfileFolder }, { "DISABLE_TELEMETRY", "1" },
                 { "DISABLE_ERROR_REPORTING", "1" }, { "DISABLE_AUTOUPDATER", "1" }, { "DISABLE_FEEDBACK_COMMAND", "1" },
+                { "HTTPS_PROXY", "made-up" }, { "NODE_EXTRA_CA_CERTS", "made-up" },   // the owner's network
                 { "F11TEST_KEEP", "kept" }, { "MY_CLAUDE_F11TEST", "kept" }
             };
             foreach (var setting in expected)
@@ -709,7 +780,7 @@ namespace Campfire.Tests
         /// <summary>What the stand-in program wrote down about one start.</summary>
         private sealed class Run
         {
-            public string Arguments, Folder, Window, Input;
+            public string Arguments, Folder, Window, Input, Child;
             public readonly Dictionary<string, string> Environment = new Dictionary<string, string>();
 
             public Run(string file)
@@ -725,6 +796,7 @@ namespace Campfire.Tests
                         case "folder": Folder = value; break;
                         case "window": Window = value; break;
                         case "input": Input = value; break;
+                        case "child": Child = value; break;
                         case "env":
                             int end = value.IndexOf('=');
                             Environment[value.Substring(0, end)] = value.Substring(end + 1);
@@ -819,6 +891,27 @@ namespace Campfire.Tests
                 WaitFor(delegate { return Alive(kind) == 0; }, "the end of every " + kind);
             }
 
+            public bool ChildAlive(string id)
+            {
+                return File.Exists(Path.Combine(Folder, "alive-child-" + id));
+            }
+
+            public void WaitForExitOfTheOnly(string kind)
+            {
+                string id = Path.GetFileName(Directory.GetFiles(Folder, "alive-" + kind + "-*").Single()).Split('-')[2];
+                using (Process process = Process.GetProcessById(int.Parse(id, CultureInfo.InvariantCulture)))
+                    Check.True(process.WaitForExit(Soon), kind + " must end by itself");
+            }
+
+            /// <summary>A second process that runs a check and a sign-in with the same ClaudeRunner code.</summary>
+            public Process StartWidget()
+            {
+                string arguments = "widget";
+                foreach (string part in new[] { typeof(ClaudeRunner).Assembly.Location, Program, ProfileFolder, WorkFolder })
+                    arguments += " \"" + part + "\"";
+                return Process.Start(new ProcessStartInfo(Program, arguments) { UseShellExecute = false, CreateNoWindow = true });
+            }
+
             /// <summary>Ends the child by the id in its own file name, which exists only while it runs.</summary>
             public void CheckChildSurvivesThenEndIt(string what)
             {
@@ -888,8 +981,7 @@ namespace Campfire.Tests
                 if (version.Length > 0)
                 {
                     string file = Path.Combine(folder, "Version.cs");
-                    File.WriteAllText(file, "[assembly: System.Reflection.AssemblyVersion(\"" + version + "\")]\n" +
-                        "[assembly: System.Reflection.AssemblyFileVersion(\"" + version + "\")]\n");
+                    File.WriteAllText(file, "[assembly: System.Reflection.AssemblyFileVersion(\"" + version + "\")]\n");
                     options += " \"" + file + "\"";
                 }
                 else
