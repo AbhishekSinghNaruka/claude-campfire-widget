@@ -58,6 +58,7 @@ namespace Campfire
         public LimitView FiveHour;
         public LimitView Weekly;
         public string PlateText;              // replaces the numbers when not null
+        public bool IsNight;                  // 6 PM to 6 AM on the laptop's clock
         public string Message = "";           // the bottom line
         public string HoverText = "";
         public int RingLeft;

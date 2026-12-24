@@ -226,13 +226,15 @@ namespace Campfire
             // From bottom to top.
             bool lit = ShownStage != Stage.Exhausted;
             double fire = lit ? Math.Max(0, Math.Min(100, model.FiveHour.Left)) : 0;
+            Drawing forest = Forest.Picture(model.IsNight, fire);
             Drawing glow = Glow(fire, lit ? GlowFill : FaintGlowFill);
             Drawing logs = Logs(hasNumbers ? model.Logs : 0);
             Drawing toast = ShownStage == Stage.Low ? GoldenMarshmallow
                 : ShownStage == Stage.Medium ? FreshMarshmallow : null;
             Drawing plate = Plate(model, hasNumbers);
 
-            AddStillShadow(glow, lit ? GlowOpacity : 1, logs, toast, plate);
+            AddStillShadow(Forest.Picture(model.IsNight, 0), glow, lit ? GlowOpacity : 1, logs, toast, plate);
+            AddStill(forest);
             if (lit) AddPart(PartName.Glow, InView, glow, false);
             else AddStill(glow);
             AddStill(logs);
@@ -501,10 +503,12 @@ namespace Campfire
         }
 
         // One shadow for everything that never moves. The glow's shadow stays as in the still picture.
-        private void AddStillShadow(Drawing glow, double glowOpacity, Drawing logs, Drawing toast, Drawing plate)
+        private void AddStillShadow(Drawing forest, Drawing glow, double glowOpacity, Drawing logs,
+            Drawing toast, Drawing plate)
         {
             Drawing all = Art.Record(dc =>
             {
+                dc.DrawDrawing(forest);
                 dc.PushOpacity(glowOpacity);
                 dc.DrawDrawing(glow);
                 dc.Pop();
