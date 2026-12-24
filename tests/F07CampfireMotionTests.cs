@@ -21,6 +21,7 @@ namespace Campfire.Tests
     {
         private const double Close = 0.002;
         private const double Noise = 1e-6;            // a time this close before a frame counts as the frame
+        private const double Early = 0.010;           // a running motion may show a frame this long before its time
         private const double Far = 100000;            // seconds, a little over a day
 
         private static readonly PartName[] AllParts = (PartName[])Enum.GetValues(typeof(PartName));
@@ -1029,7 +1030,7 @@ namespace Campfire.Tests
                 {
                     double now = Now;
                     // Normally frame 0. More only if nobody looked for a while.
-                    for (int i = 0; follower == null && FrameTime(stage, i) <= now - last + Noise; i++)
+                    for (int i = 0; follower == null && FrameTime(stage, i) <= now - last + Early; i++)
                         if (FromPlaced(View, Still, stage, FrameTime(stage, i)) == null)
                             follower = new Follower(View, Still, stage, clock, last, now, i);
                     if (follower != null) return true;
@@ -1074,7 +1075,8 @@ namespace Campfire.Tests
         }
 
         // Checks at every look that the parts show one of the frames: the same as before or a later one, never one
-        // that is still to come. The motion's time 0 lies between earliest and latest on the clock.
+        // that is still to come, apart from the 8 ms the motion adds because timers are not exact.
+        // The motion's time 0 lies between earliest and latest on the clock.
         private sealed class Follower
         {
             private readonly CampfireView view, still;
@@ -1107,7 +1109,7 @@ namespace Campfire.Tests
                 string difference = FromPlaced(view, still, stage, FrameTime(stage, Frame));
                 if (difference == null) return;
                 int i = Frame + 1;
-                for (; FrameTime(stage, i) <= now + Noise; i++)
+                for (; FrameTime(stage, i) <= now + Early; i++)
                 {
                     if (FromPlaced(view, still, stage, FrameTime(stage, i)) != null) continue;
                     Frame = i;
