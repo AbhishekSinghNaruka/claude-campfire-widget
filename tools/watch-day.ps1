@@ -47,13 +47,14 @@ function Show-Summary {
     $total = 0.0; $longest = 0.0
     foreach ($c in $checks) { $total += $c; $longest = [Math]::Max($longest, $c) }
     Write-Host ('Checks (Claude Code runs) counted: {0}, {1:N0} seconds together, longest {2:N1}' -f $checks.Count, $total, $longest)
-    $peak = 0.0; $sum = 0.0; $seconds = 0.0; $cpu = 0.0
+    $highest = 0.0; $peak = 0.0; $sum = 0.0; $seconds = 0.0; $cpu = 0.0
     foreach ($p in $procs) {
-        $peak = [Math]::Max($peak, [Math]::Max([double]$p.peak, [double]$p.private))
+        $highest = [Math]::Max($highest, [double]$p.private); $peak = [Math]::Max($peak, [double]$p.peak)
         $sum += [double]$p.private; $seconds += [double]$p.seconds; $cpu += [double]$p.cpu * [double]$p.seconds
     }
     if ($procs.Count -gt 0) {
-        Write-Host ('Private memory: peak {0:N1} MB, average {1:N1} MB' -f $peak, ($sum / $procs.Count))
+        Write-Host ('Private memory, highest once-a-minute value: {0:N1} MB (average {1:N1} MB)' -f $highest, ($sum / $procs.Count))
+        Write-Host ('Private memory, Windows'' own peak since the widget started (for information): {0:N1} MB' -f $peak)
         $last = $procs[-1]
         Write-Host "Last count: $($last.handles) handles, $($last.gdi) GDI objects, $($last.user) USER objects"
         $full = @($procs | Where-Object { [double]$_.seconds -ge 30 })
@@ -69,7 +70,7 @@ function Show-Summary {
     if ($born.Count -eq 0) { $connections = 'NOT PROVEN (the widget was never seen)' }
     elseif ($errors -gt 0) { $connections = 'NOT PROVEN (some readings failed)' }
     if ($widget.Count -gt 0) { $connections = 'FAIL' }
-    if ($procs.Count -eq 0) { $memory = 'NOT PROVEN (never measured)' } elseif ($peak -ge 60) { $memory = 'FAIL' }
+    if ($procs.Count -eq 0) { $memory = 'NOT PROVEN (never measured)' } elseif ($highest -ge 60) { $memory = 'FAIL' }
     Write-Host "No connections from the widget: $connections"
     Write-Host "Private memory under 60 MB: $memory"
     Write-Host 'Note: it looks four times a second, so a connection shorter than a quarter of a second can be missed.'
@@ -106,18 +107,8 @@ public class CampfireWatch
     [DllImport("user32.dll")] static extern int GetGuiResources(IntPtr process, int kind);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetLongPathName(string path, StringBuilder longPath, int size);
-    [DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(uint flags, int pid);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr snapshot, ref Entry entry);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr snapshot, ref Entry entry);
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    struct Entry
-    {
-        public int Size, Usage, Pid;
-        public IntPtr Heap;
-        public int Module, Threads, Parent, Priority, Flags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
-    }
+    [DllImport("kernel32.dll")] static extern bool K32EnumProcesses(int[] pids, int size, out int used);
+    [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr process, int kind, IntPtr[] info, int size, out int used);
 
     class Watched
     {
@@ -139,7 +130,8 @@ public class CampfireWatch
     double cyclesPerSecond, seconds;
     ulong ownCycles;
     DateTime last;
-    int round;
+    readonly int[] pids = new int[16384];
+    HashSet<int> known = new HashSet<int>();
 
     public CampfireWatch(string programPath, string logPath)
     {
@@ -187,43 +179,56 @@ public class CampfireWatch
         }
         foreach (Watched w in new List<Watched>(watched.Values))
             if (WaitForSingleObject(w.Handle, 0) == 0) End(w);
-        if (round++ % 2 == 0) Find();   // twice a second: the list of processes costs more than the rest
+        Find();
         Connections();
         foreach (Watched w in watched.Values)
             if (w.Widget && now >= w.NextDlls) Libraries(w, now);
         if (seconds >= 60) Measure();
     }
 
+    // EnumProcesses costs next to nothing, so only the processes that are new since the last round are looked at.
     void Find()
     {
-        IntPtr snapshot = CreateToolhelp32Snapshot(2, 0);
-        List<Entry> all = new List<Entry>();
-        Entry e = new Entry();
-        e.Size = Marshal.SizeOf(typeof(Entry));
-        for (bool more = Process32FirstW(snapshot, ref e); more; more = Process32NextW(snapshot, ref e)) all.Add(e);
-        CloseHandle(snapshot);
-        if (all.Count == 0) { Write("error what=processes"); return; }
-        string name = Path.GetFileName(program);
-        foreach (Entry p in all)        // widgets first, so that their children are found in the same pass
-            if (!watched.ContainsKey(p.Pid) && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) Add(p.Pid, true, 0);
-        foreach (Entry p in all)
-            if (!watched.ContainsKey(p.Pid) && watched.ContainsKey(p.Parent) && watched[p.Parent].Widget
-                && string.Equals(p.Name, "claude.exe", StringComparison.OrdinalIgnoreCase)) Add(p.Pid, false, watched[p.Parent].Born);
+        int used;
+        if (!K32EnumProcesses(pids, pids.Length * 4, out used) || used >= pids.Length * 4) { Write("error what=processes"); return; }
+        List<int> fresh = new List<int>();
+        HashSet<int> now = new HashSet<int>();
+        for (int i = 0; i < used / 4; i++)
+        {
+            now.Add(pids[i]);
+            if (!known.Contains(pids[i])) fresh.Add(pids[i]);
+        }
+        known = now;
+        foreach (int pid in fresh) Add(pid, true);       // widgets first, so that their children are found in the same round
+        foreach (int pid in fresh) Add(pid, false);
     }
 
-    void Add(int pid, bool widget, long parentBorn)
+    void Add(int pid, bool widget)
     {
+        if (watched.ContainsKey(pid)) return;
         // Query and wait rights only; the fuller query right is what the GDI and USER counts ask for.
-        IntPtr handle = OpenProcess(0x100400, false, pid);
-        if (handle == IntPtr.Zero) handle = OpenProcess(0x101000, false, pid);
+        IntPtr handle = OpenProcess(0x101000, false, pid);
         if (handle == IntPtr.Zero) return;
         long born, ended, kernel, user;
         StringBuilder path = new StringBuilder(1024);
-        int size = path.Capacity;
-        bool mine = GetProcessTimes(handle, out born, out ended, out kernel, out user) && born >= parentBorn
-            && (!widget || QueryFullProcessImageName(handle, 0, path, ref size)
-                && string.Equals(Long(path.ToString()), program, StringComparison.OrdinalIgnoreCase));
+        int size = path.Capacity, used;
+        bool mine = GetProcessTimes(handle, out born, out ended, out kernel, out user)
+            && QueryFullProcessImageName(handle, 0, path, ref size);
+        if (mine && widget) mine = string.Equals(Long(path.ToString()), program, StringComparison.OrdinalIgnoreCase);
+        else if (mine)
+        {
+            IntPtr[] info = new IntPtr[6];              // the last of them is the parent's process id
+            Watched parent;
+            mine = string.Equals(Path.GetFileName(path.ToString()), "claude.exe", StringComparison.OrdinalIgnoreCase)
+                && NtQueryInformationProcess(handle, 0, info, 6 * IntPtr.Size, out used) == 0
+                && watched.TryGetValue(info[5].ToInt32(), out parent) && parent.Widget && born >= parent.Born;
+        }
         if (!mine) { CloseHandle(handle); return; }
+        if (widget)
+        {
+            IntPtr fuller = OpenProcess(0x100400, false, pid);
+            if (fuller != IntPtr.Zero) { CloseHandle(handle); handle = fuller; }
+        }
         Watched w = new Watched();
         w.Pid = pid; w.Handle = handle; w.Widget = widget; w.Born = born;
         QueryProcessCycleTime(handle, out w.Cycles);

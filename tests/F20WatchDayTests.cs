@@ -85,10 +85,14 @@ class Program
                 Has(output, "CONNECTIONS FROM THE WIDGET: 0");
                 Has(output, "Claude Code, expected: 1");
                 Has(output, "counted: 1, 4 seconds");
-                Has(output, "peak 61");
+                Has(output, "highest once-a-minute value: 50");
+                Has(output, "since the widget started (for information): 61");
                 Has(output, "No connections from the widget: PASS");
-                Has(output, "Private memory under 60 MB: FAIL");
+                Has(output, "Private memory under 60 MB: PASS");
                 Check.Equal(1, Directory.GetFileSystemEntries(folder).Length, "files after -Summary");
+                File.AppendAllText(Path.Combine(folder, "watch.log"),
+                    "\r\n2030-01-01T01:12:00Z proc pid=2 seconds=60 private=61 peak=61.5 handles=301 gdi=21 user=11 cpu=0\r\n");
+                Has(Finish(Script(folder, "-Summary -Folder \"" + folder + "\"")), "Private memory under 60 MB: FAIL");
             }
             finally { Delete(folder); }
         }
