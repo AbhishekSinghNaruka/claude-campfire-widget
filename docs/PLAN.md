@@ -388,7 +388,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
 | 4. Real numbers: F10 to F13 | In `main` since 24 Dec 2026, pull request 3 |
 | 5. Living on Windows: F14 to F19 | Accepted by the owner on 25 December 2026, into `main` through pull request 4. The owner added the firewall rule and turned on Start with Windows |
-| 6. Full day and README: F20, F21 | On `step-6-full-day`. F21 merged, independent review still to do. F20 is unfinished and untested on branch `f20-code`: finish, test, review, merge. Then the owner's full day |
+| 6. Full day and README: F20, F21 | Both merged into `step-6-full-day`, in review. The full-day watch on the owner's own widget started on 25 December 2026 |
 
 ## 10. Agent workflow
 
