@@ -55,8 +55,8 @@ class Program
             string output = Watch("idle", true);
             Has(output, "CONNECTIONS FROM THE WIDGET: 0");
             Has(output, "Restarts of the widget: 1");
-            Has(output, "No connections from the widget: PASS");
-            Has(output, "Private memory under 60 MB: PASS");
+            Has(output, "No connections from the widget: NOT PROVEN YET (0 of 8 hours)");
+            Has(output, "Private memory under 60 MB: NOT PROVEN YET (0 of 8 hours)");
             Has(output, "Checks (Claude Code runs) counted: 0");
         }
 
@@ -71,15 +71,16 @@ class Program
                     "2030-01-01T00:00:00Z seen pid=1 born=10",
                     "2030-01-01T00:00:05Z conn who=claude id=1 proto=TCP4 state=established port=443 where=outside",
                     "2030-01-01T00:00:09Z check seconds=4",
-                    "2030-01-01T00:01:00Z proc pid=1 seconds=1800 private=50 peak=61.5 handles=300 gdi=20 user=10 cpu=2",
-                    "2030-01-01T00:01:00Z min seconds=1800 own=0.5",
+                    "2030-01-01T00:01:00Z proc pid=1 seconds=14400 private=50 peak=61.5 handles=300 gdi=20 user=10 cpu=2",
+                    "2030-01-01T00:01:00Z min seconds=14400 own=0.5",
                     "2030-01-01T01:00:00Z gap seconds=600",
                     "2030-01-01T01:10:00Z seen pid=2 born=20",
-                    "2030-01-01T01:11:00Z proc pid=2 seconds=1800 private=40 peak=45 handles=301 gdi=21 user=11 cpu=0",
-                    "2030-01-01T01:11:00Z min seconds=1800 own=0.3"
+                    "2030-01-01T01:11:00Z proc pid=2 seconds=14400 private=40 peak=45 handles=301 gdi=21 user=11 cpu=0",
+                    "2030-01-01T01:11:00Z min seconds=14400 own=0.3"
                 }));
                 string output = Finish(Script(folder, "-Summary -Folder \"" + folder + "\""));
-                Has(output, "Hours watched: 1");
+                Has(output, "Hours the widget was watched: 8");
+                Has(output, "(not watched): 0, 0 minutes");
                 Has(output, "1, 10 minutes");
                 Has(output, "Restarts of the widget: 1");
                 Has(output, "CONNECTIONS FROM THE WIDGET: 0");
@@ -93,6 +94,33 @@ class Program
                 File.AppendAllText(Path.Combine(folder, "watch.log"),
                     "\r\n2030-01-01T01:12:00Z proc pid=2 seconds=60 private=61 peak=61.5 handles=301 gdi=21 user=11 cpu=0\r\n");
                 Has(Finish(Script(folder, "-Summary -Folder \"" + folder + "\"")), "Private memory under 60 MB: FAIL");
+            }
+            finally { Delete(folder); }
+        }
+
+        public static void TimeWithoutTheWidgetDoesNotPass()
+        {
+            string folder = NewFolder();
+            try
+            {
+                // A day of watching with the widget on for one hour, two copies side by side, then a second run.
+                File.WriteAllText(Path.Combine(folder, "watch.log"), string.Join("\r\n", new[]
+                {
+                    "2030-01-01T00:00:00Z start",
+                    "2030-01-01T00:00:00Z seen pid=1 born=10",
+                    "2030-01-01T01:00:00Z proc pid=1 seconds=3600 private=50 peak=50 handles=1 gdi=1 user=1 cpu=0",
+                    "2030-01-01T01:00:00Z proc pid=2 seconds=3600 private=50 peak=50 handles=1 gdi=1 user=1 cpu=0",
+                    "2030-01-01T01:00:00Z min seconds=3600 own=0.5",
+                    "2030-01-02T00:00:00Z min seconds=82800 own=0.5",
+                    "2030-01-02T00:30:00Z start"
+                }));
+                string output = Finish(Script(folder, "-Summary -Folder \"" + folder + "\""));
+                Has(output, "Hours the widget was watched: 1");
+                Has(output, "for information: 24");
+                Has(output, "(not watched): 1, 30 minutes");
+                Has(output, "from 2030-01-02T00:00:00Z to 2030-01-02T00:30:00Z, 30 minutes");
+                Has(output, "No connections from the widget: NOT PROVEN YET (1 of 8 hours)");
+                Has(output, "Private memory under 60 MB: NOT PROVEN YET (1 of 8 hours)");
             }
             finally { Delete(folder); }
         }
