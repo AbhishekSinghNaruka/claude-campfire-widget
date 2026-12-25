@@ -14,6 +14,7 @@ $log = Join-Path $Folder 'watch.log'
 function Show-Summary {
     if (-not (Test-Path -LiteralPath $log)) { Write-Host 'There is no log yet.'; return }
     $watched = 0.0; $own = 0.0; $gaps = 0; $gapTime = 0.0; $errors = 0; $run = 0
+    $up = 0.0; $block = 0.0; $previous = $null; $between = @(); $betweenTime = 0.0
     $procs = @(); $checks = @(); $born = @{}; $widget = @{}; $claude = @{}; $dlls = @{}
     foreach ($line in Get-Content -LiteralPath $log) {
         $part = $line.Split(' ')
@@ -21,10 +22,16 @@ function Show-Summary {
         $v = @{}
         foreach ($p in $part) { $i = $p.IndexOf('='); if ($i -gt 0) { $v[$p.Substring(0, $i)] = $p.Substring($i + 1) } }
         switch ($part[1]) {
-            'start' { $run++ }
+            'start' {
+                $run++; $up += $block; $block = 0.0
+                if ($previous) {
+                    $away = ([datetime]$part[0] - [datetime]$previous).TotalSeconds
+                    if ($away -gt 0) { $betweenTime += $away; $between += '  from {0} to {1}, {2:N0} minutes' -f $previous, $part[0], ($away / 60) }
+                }
+            }
             'seen'  { if (-not $born.ContainsKey($v.born)) { $born[$v.born] = $part[0] } }
-            'min'   { $watched += [double]$v.seconds; $own += [double]$v.own * [double]$v.seconds }
-            'proc'  { $procs += New-Object PSObject -Property $v }
+            'min'   { $up += $block; $block = 0.0; $watched += [double]$v.seconds; $own += [double]$v.own * [double]$v.seconds }
+            'proc'  { $procs += New-Object PSObject -Property $v; $block = [Math]::Max($block, [double]$v.seconds) }   # widgets side by side count once
             'gap'   { $gaps++; $gapTime += [double]$v.seconds }
             'check' { $checks += [double]$v.seconds }
             'dll'   { $dlls[$v.loaded] = $true }
@@ -35,10 +42,15 @@ function Show-Summary {
                 if (-not $seen.ContainsKey("$run/$($v.id)")) { $seen["$run/$($v.id)"] = $text }   # as first seen
             }
         }
+        $previous = $part[0]
     }
+    $hours = ($up + $block) / 3600
     Write-Host 'Campfire full-day watch'
-    Write-Host ('Hours watched: {0:N2}' -f ($watched / 3600))
+    Write-Host ('Hours the widget was watched: {0:N2}' -f $hours)
+    Write-Host ('Hours the watcher itself was watching, for information: {0:N2}' -f ($watched / 3600))
     Write-Host ('Sleeps or stops (not counted as watched): {0}, {1:N0} minutes' -f $gaps, ($gapTime / 60))
+    Write-Host ('Between two runs of the watcher (not watched): {0}, {1:N0} minutes' -f $between.Count, ($betweenTime / 60))
+    $between | ForEach-Object { Write-Host $_ }
     Write-Host ('Restarts of the widget: {0}' -f [Math]::Max(0, $born.Count - 1))
     $born.Values | Sort-Object | Select-Object -Skip 1 | ForEach-Object { Write-Host "  started again, seen at $_" }
     Write-Host "CONNECTIONS FROM THE WIDGET: $($widget.Count)"
@@ -67,6 +79,9 @@ function Show-Summary {
     Write-Host ('This watcher itself: {0:N2} percent of one core on average' -f ($own / [Math]::Max($watched, 0.001)))
     if ($errors -gt 0) { Write-Host "Readings that failed: $errors" }
     $connections = 'PASS'; $memory = 'PASS'
+    if ($hours -lt 8) {     # a full day of normal use, with sleep
+        $connections = $memory = 'NOT PROVEN YET ({0} of 8 hours)' -f ([Math]::Floor($hours * 10) / 10)
+    }
     if ($born.Count -eq 0) { $connections = 'NOT PROVEN (the widget was never seen)' }
     elseif ($errors -gt 0) { $connections = 'NOT PROVEN (some readings failed)' }
     if ($widget.Count -gt 0) { $connections = 'FAIL' }
@@ -164,6 +179,7 @@ public class CampfireWatch
         pending.Append(DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)).Append(' ').Append(text).Append("\r\n");
         try { File.AppendAllText(log, pending.ToString()); pending.Length = 0; }
         catch (IOException) { }         // kept, and written with the next line
+        catch (UnauthorizedAccessException) { }
     }
 
     public void Round()
