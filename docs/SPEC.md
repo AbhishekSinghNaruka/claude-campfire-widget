@@ -165,11 +165,11 @@ Run on 22 December 2026 with Claude Code 2.1.355, after you signed in to the wid
 | 1. The report has both limits, with percentages and reset times | **Pass** |
 | 2. The numbers are within 1 point of Claude's own meter | **Pass.** Compared twice: within 1 point both times. Same reset times |
 | 3a. Repeated checks don't raise your usage | **Pass.** 196 checks in one minute, no change to a tenth of a percent, 0 tokens |
-| 3b. A check doesn't start a 5-hour window | **Not tested yet.** A window was already running. Check it after a reset, before you use Claude |
+| 3b. A check doesn't start a 5-hour window | **Pass.** The widget settled it by itself on 25 December 2026: a check while no window was running did not start one |
 | 4. It works with optional traffic off and a separate profile | **Pass, with a change.** The four separate settings work. The all-in-one setting hides the limits |
 | 5. It connects only to Anthropic | **Pass with the four settings.** Only `api.anthropic.com` was contacted |
 
-**If 3b fails**, the widget must not check while no window is running. It would show 100% left until you next use Claude.
+**If 3b had failed**, the widget must not check while no window is running. It would have shown 100% left until the next use of Claude. The code for that case stays, in case Claude Code changes.
 
 ## 9. Known costs
 
