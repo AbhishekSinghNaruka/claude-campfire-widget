@@ -15,7 +15,7 @@ A small Windows 11 desktop widget that shows how much of your Claude 5-hour and 
 | Fire | Its size is the 5-hour limit left |
 | Face | The lower of the two limits: happy (over 60% left), relaxed (26 to 60%), worried (1 to 25%), asleep (0%) |
 | Logs | The week left, in 7 logs. A part-used log still shows |
-| Colours | A number is white, amber at 25% left, red at 10% left. A bright hourglass time means that limit is used up |
+| Colours | A number is white, amber at 25% left or less, red at 10% or less. A bright hourglass time means that limit is used up |
 | Ring by the clock | The lower of the two limits. It empties as that limit runs out |
 | Faded | The numbers are old or a reset is due. Don't treat them as live |
 
@@ -30,7 +30,7 @@ Point at the campfire to see the reset times and the last good check.
 ## Install
 
 1. Get the files: on GitHub, choose **Code > Download ZIP** and extract it, or clone the repository. Put the folder where it can stay.
-2. Open PowerShell in that folder and build the widget:
+2. Open PowerShell in that folder (in File Explorer, right-click an empty place in the folder and choose **Open in Terminal**) and build the widget:
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
@@ -79,7 +79,7 @@ It checks every 5 minutes when plugged in and every 15 on battery.
 | "Reset due, checking" | A limit's reset time passed. Wait for the next check or click the campfire |
 | "Claude Code not found" or "too old" | Install or update Claude Code, then click the campfire |
 | "Report changed" | Claude Code's answer has changed. The widget needs an update |
-| The campfire is missing | Choose **Reset position** from the ring's menu. If there is no ring either, open the .exe again |
+| The campfire is missing | Look for the ring (maybe under the `^` arrow by the clock) and choose **Reset position** in its menu. Only if there is no ring either, open the .exe |
 | The ring is missing | Windows may hide it under the `^` arrow by the clock. Drag it out |
 
 ## Privacy
@@ -124,6 +124,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File test.ps1
 ```
 
 The results go into `build/`, which is never committed.
+
+`tools\watch-day.ps1` watches the running widget for a day and shows that it makes no connections; `-Summary` shows the result so far.
 
 More: [what it does](docs/SPEC.md), [the plan](docs/PLAN.md), [ideas](docs/IDEAS.md).
 
