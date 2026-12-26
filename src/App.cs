@@ -43,6 +43,13 @@ namespace Campfire
             return 0;
         }
 
+        // Nothing is ever typed into the widget. Left on, Windows loads its typing services the first time the menu
+        // takes the keyboard, about 2.5 MB that then stays. Works only before the first window exists.
+        internal static void DisableTextInput()
+        {
+            Native.ImmDisableIME(Native.EveryThread);
+        }
+
         private static bool Take(Mutex mutex)
         {
             try
@@ -57,6 +64,7 @@ namespace Campfire
 
         private static void Run(bool samples)
         {
+            DisableTextInput();
             // Before anything is drawn: drawing with the graphics card costs about 16 MB more.
             RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
             Dispatcher dispatcher = Dispatcher.CurrentDispatcher;

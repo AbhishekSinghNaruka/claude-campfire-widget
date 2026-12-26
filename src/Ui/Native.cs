@@ -41,6 +41,13 @@ namespace Campfire
         [DllImport("kernel32.dll")]
         public static extern bool HeapSetInformation(IntPtr heap, int what, ref HeapOptimizeInformation information, UIntPtr size);
 
+        // ImmDisableIME: no input method or other text services, for every thread of this process.
+        public const int EveryThread = -1;
+
+        [DllImport("imm32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool ImmDisableIME(int thread);
+
         // SetWindowPos and GetWindow
         public static readonly IntPtr HWND_TOP = IntPtr.Zero;
         public static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
