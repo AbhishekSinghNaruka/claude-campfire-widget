@@ -389,11 +389,11 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 4. Real numbers: F10 to F13 | In `main` since 24 Dec 2026, pull request 3 |
 | 5. Living on Windows: F14 to F19 | Accepted by the owner on 25 December 2026, into `main` through pull request 4. The owner added the firewall rule and turned on Start with Windows |
 | 6. Full day and README: F20, F21 | Built, reviewed, merged; 625 tests pass. Full-day watch, 25 December 2026, 12.7 hours: 0 connections (pass), memory up to 60.4 MB (fail, limit 60). F23 fixed two causes and is merged, 626 tests pass: Windows' memory pools kept unused room, and opening the menu loaded typing services. In a hard test (600 checks, menu opened 10 to 30 times) 60.8 MB became 57.6. The watch runs again with the new version, in `build\watch-day-2` |
-| 7. Choose or cycle scenes: F24 to F26, then one feature for each picked scene | Approved by the owner on 26 December 2026, section 11. Starts after step 6 is in `main` |
+| 7. Choose or cycle scenes: F24 to F32 | Approved by the owner on 26 December 2026, section 11. Building on `step-7-scenes`, which starts from step 6. It goes into `main` after step 6. F24 is being built |
 
 ## 10. Agent workflow
 
-The owner's limits, set on 23 December 2026: up to 10 agents at once across all roles, and work stops at 90% of either usage limit. These replace the earlier limits of two agents and 80%. Only until the weekly reset on 28 December 2026, the owner raised the weekly stop to 96%; the 5-hour stop stays at 90%.
+The owner's limits, set on 23 December 2026: up to 10 agents at once across all roles, and work stops at 90% of either usage limit. These replace the earlier limits of two agents and 80%. Only until the weekly reset on 28 December 2026, the owner raised the weekly stop, first to 96% and on 26 December to 100%; the 5-hour stop stays at 90%.
 
 ### Who does what
 
@@ -427,7 +427,7 @@ Splitting code from tests lets two developers work on one feature without sharin
 
 ## 11. Choose or cycle scenes (step 7)
 
-**Approved by the owner on 26 December 2026.** The menu's ease of use is to be looked at again (IDEAS.md, R4). It starts after step 6 is in `main`. Asked for on 26 December 2026. A scene is one animated picture around the numbers; today there is one, the forest campfire. Which others go in is picked in a separate thread, so this works with any list.
+**Approved by the owner on 26 December 2026.** The menu's ease of use is to be looked at again (IDEAS.md, R4). It is built on its own branch while step 6 is still being tested, and goes into `main` after step 6. Asked for on 26 December 2026. A scene is one animated picture around the numbers; today there is one, the forest campfire. Which others go in is picked in a separate thread, so this works with any list.
 
 ### What the owner sees
 
@@ -452,7 +452,7 @@ The right-click menu gets one new line, **Scene**, with a submenu:
 
 | # | Feature | Files | Needs |
 |---|---|---|---|
-| F24 | Scene list: the forest campfire becomes the first scene behind one shared contract, looking exactly as now | `src/Core/Contracts.cs`, `src/Ui/Scenes.cs`, `CampfireView.cs`, `CampfireMotion.cs` | F23 merged, step 6 in `main` |
+| F24 | Scene list: the forest campfire becomes the first scene behind one shared contract, looking exactly as now | `src/Core/Contracts.cs`, `src/Ui/Scenes.cs`, `CampfireView.cs`, `CampfireMotion.cs` | F23 merged |
 | F25 | When to change: rules 2 to 5 without a screen, and the stored values | `src/Core/SceneTimer.cs`, `Store.cs` | F24 |
 | F26 | Menu, the Other window, joined up in the app | `src/Ui/WidgetMenu.cs`, `src/Ui/SceneInterval.cs`, `src/App.cs` | F24, F25 |
 | F27 on | One feature for each picked scene | one new file each | F24, the owner's picks |
