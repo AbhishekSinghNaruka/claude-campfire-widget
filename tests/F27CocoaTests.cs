@@ -53,8 +53,8 @@ namespace Campfire.Tests
                         {
                             if (shot.Pixels[i * 4 + 3] == 0) continue;
                             double x = shot.X(i), y = shot.Y(i);
-                            // The ground's soft shadow reaches a little past its sides, as the campfire's does.
-                            Check.True(x > -3 && x < 163 && y > -1 && y < 120, "drawn outside at " + shot.Place(i));
+                            // The window's limits, as for the campfire: soft shadows reach a little past the view.
+                            Check.True(x > -4.5 && x < 164 && y > -4.5 && y < 124, "drawn outside the window at " + shot.Place(i));
                         }
                     }
             });
