@@ -192,7 +192,9 @@ namespace Campfire
                 Brush cap = Art.Fill(night ? "#dfeaf2" : "#ffffff");
                 Pine(dc, night, cap, 26, 50);
                 Pine(dc, night, cap, 94, 42);
+                dc.PushClip(new RectangleGeometry(new Rect(0, 0, 159, 120)));    // the design's pine reaches past the picture
                 Pine(dc, night, cap, 150, 54);
+                dc.Pop();
                 dc.DrawGeometry(Art.Fill(night ? "#c3d5e2" : "#eef6fb"), null, Art.Path(
                     "M1 98c0-8 34-11 79-11s79 3 79 11c0 12-10 26-24 26H25C11 124 1 110 1 98z"));
                 dc.DrawGeometry(cap, null, Art.Path(
