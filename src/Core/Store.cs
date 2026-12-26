@@ -83,6 +83,11 @@ namespace Campfire
             if (value is bool) settings.AlwaysOnTop = (bool)value;
             value = Field(data, "CheckStartsWindow");
             if (value is bool) settings.CheckStartsWindow = (bool)value;
+            settings.Scene = Field(data, "Scene") as string;
+            value = Field(data, "SceneHours");
+            if (value is int && (int)value >= 0 && (int)value <= SceneTimer.MaxHours) settings.SceneHours = (int)value;
+            // Years from 2100 are refused. A nearer time that is still ahead is for SceneTimer: the clock was set back.
+            settings.SceneChangedUtc = Time(Field(data, "SceneChangedUtc"));
             return settings;
         }
 
@@ -107,7 +112,10 @@ namespace Campfire
                     { "Places", places },
                     { "Animation", settings.Animation },
                     { "AlwaysOnTop", settings.AlwaysOnTop },
-                    { "CheckStartsWindow", settings.CheckStartsWindow }
+                    { "CheckStartsWindow", settings.CheckStartsWindow },
+                    { "Scene", settings.Scene },
+                    { "SceneHours", settings.SceneHours },
+                    { "SceneChangedUtc", TimeText(settings.SceneChangedUtc) }
                 });
             }
         }
