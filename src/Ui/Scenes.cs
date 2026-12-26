@@ -124,9 +124,9 @@ namespace Campfire
     public static class Scenes
     {
         private static readonly ReadOnlyCollection<string> ids =
-            new ReadOnlyCollection<string>(new[] { "campfire", "cocoa" });
+            new ReadOnlyCollection<string>(new[] { "campfire", "cocoa", "snowman" });
         private static readonly ReadOnlyCollection<string> names =
-            new ReadOnlyCollection<string>(new[] { "Forest campfire", "Hot cocoa" });
+            new ReadOnlyCollection<string>(new[] { "Forest campfire", "Hot cocoa", "Snowman" });
 
         public static IList<string> Ids { get { return ids; } }
         public static IList<string> Names { get { return names; } }
@@ -137,6 +137,7 @@ namespace Campfire
             switch (id)
             {
                 case "cocoa": return new CocoaScene();
+                case "snowman": return new SnowmanScene();
                 default: return new CampfireScene();
             }
         }
