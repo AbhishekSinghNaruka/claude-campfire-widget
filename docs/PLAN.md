@@ -388,7 +388,8 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
 | 4. Real numbers: F10 to F13 | In `main` since 24 Dec 2026, pull request 3 |
 | 5. Living on Windows: F14 to F19 | Accepted by the owner on 25 December 2026, into `main` through pull request 4. The owner added the firewall rule and turned on Start with Windows |
-| 6. Full day and README: F20, F21 | Built, reviewed and merged into `step-6-full-day`, 625 tests pass. Waiting for the full-day watch (started 25 December 2026, 07:47 UTC; at least 8 hours with the widget running) and the owner's yes |
+| 6. Full day and README: F20, F21 | Built, reviewed, merged; 625 tests pass. Full-day watch, 25 December 2026, 12.7 hours: 0 connections (pass), memory up to 60.4 MB (fail, limit 60). F23 on `f22-memory` lowers the memory, then the watch runs again |
+| 7. Choose or cycle scenes: F24 to F26, then one feature for each picked scene | Approved by the owner on 26 December 2026, section 11. Starts after step 6 is in `main` |
 
 ## 10. Agent workflow
 
@@ -423,3 +424,37 @@ Splitting code from tests lets two developers work on one feature without sharin
 - Usage is checked before every group of agents. From 80%, only one team runs at a time, so that running agents don't carry usage past 90%. At 90%, nothing new starts, the current review is finished, and the state is saved here.
 - Only one agent at a time may open the widget on the screen.
 - The whole plan is 111 agent runs before any fixes: 21 leads, 42 developers and 48 reviewers. Nobody knows yet what one team costs, so usage is recorded before and after F01 and reported to the owner.
+
+## 11. Choose or cycle scenes (step 7)
+
+**Approved by the owner on 26 December 2026.** The menu's ease of use is to be looked at again (IDEAS.md, R4). It starts after step 6 is in `main`. Asked for on 26 December 2026. A scene is one animated picture around the numbers; today there is one, the forest campfire. Which others go in is picked in a separate thread, so this works with any list.
+
+### What the owner sees
+
+The right-click menu gets one new line, **Scene**, with a submenu:
+
+- one line for each scene, with a dot at the one showing now; choosing one shows it at once
+- **Next scene**
+- **Change by itself:** Off (the start value), every hour, every 6 hours, every day, every week, or **Other**, a small window for a whole number of hours (1 to 720) or days (1 to 30)
+
+### Rules
+
+1. **Every scene tells the same story.** It shows the four moods, the weekly amount in 0 to 7 steps, day and night, faded and signed out. The numbers, their colours, the hover text and the ring never change with the scene.
+2. Cycling goes through all scenes in the menu's order, then starts again.
+3. The time is counted by the clock, also while the laptop sleeps or is off. If the time passed meanwhile, the scene moves on by one, never by several.
+4. Choosing a scene by hand starts the time again. Cycling stays on.
+5. If the clock was set back, the time starts again from now.
+6. Animation off still means no motion. The scene can still change, as a still picture.
+7. Only the scene on show is kept in memory. The limits stay: under 60 MB, at most 2% of one core while moving.
+8. The settings file gets three more values: the scene, the hours between changes, and the time of the last change. An unknown scene name falls back to the forest campfire. No usage numbers, no internet.
+
+### Features
+
+| # | Feature | Files | Needs |
+|---|---|---|---|
+| F24 | Scene list: the forest campfire becomes the first scene behind one shared contract, looking exactly as now | `src/Core/Contracts.cs`, `src/Ui/Scenes.cs`, `CampfireView.cs`, `CampfireMotion.cs` | F23 merged, step 6 in `main` |
+| F25 | When to change: rules 2 to 5 without a screen, and the stored values | `src/Core/SceneTimer.cs`, `Store.cs` | F24 |
+| F26 | Menu, the Other window, joined up in the app | `src/Ui/WidgetMenu.cs`, `src/Ui/SceneInterval.cs`, `src/App.cs` | F24, F25 |
+| F27 on | One feature for each picked scene | one new file each | F24, the owner's picks |
+
+Done means: the forest campfire's pictures are the same as before, every scene passes the same picture tests in every situation, cycling is tested with a made-up clock, and a watch of at least 8 hours with cycling every hour stays under 60 MB.
