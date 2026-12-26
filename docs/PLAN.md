@@ -389,7 +389,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 4. Real numbers: F10 to F13 | In `main` since 24 Dec 2026, pull request 3 |
 | 5. Living on Windows: F14 to F19 | Accepted by the owner on 25 December 2026, into `main` through pull request 4. The owner added the firewall rule and turned on Start with Windows |
 | 6. Full day and README: F20, F21 | Built, reviewed, merged; 625 tests pass. Full-day watch, 25 December 2026, 12.7 hours: 0 connections (pass), memory up to 60.4 MB (fail, limit 60). F23 on `f22-memory` lowers the memory, then the watch runs again |
-| 7. Choose or cycle scenes: F24 to F26, then one feature for each picked scene | Proposed on 26 December 2026, section 11. Waiting for the owner's yes; no code before it |
+| 7. Choose or cycle scenes: F24 to F26, then one feature for each picked scene | Approved by the owner on 26 December 2026, section 11. Starts after step 6 is in `main` |
 
 ## 10. Agent workflow
 
@@ -425,9 +425,9 @@ Splitting code from tests lets two developers work on one feature without sharin
 - Only one agent at a time may open the widget on the screen.
 - The whole plan is 111 agent runs before any fixes: 21 leads, 42 developers and 48 reviewers. Nobody knows yet what one team costs, so usage is recorded before and after F01 and reported to the owner.
 
-## 11. Proposed: choose or cycle scenes (step 7)
+## 11. Choose or cycle scenes (step 7)
 
-**Waiting for the owner's yes. No code before it.** Asked for on 26 December 2026. A scene is one animated picture around the numbers; today there is one, the forest campfire. Which others go in is picked in a separate thread, so this works with any list.
+**Approved by the owner on 26 December 2026.** The menu's ease of use is to be looked at again (IDEAS.md, R4). It starts after step 6 is in `main`. Asked for on 26 December 2026. A scene is one animated picture around the numbers; today there is one, the forest campfire. Which others go in is picked in a separate thread, so this works with any list.
 
 ### What the owner sees
 
