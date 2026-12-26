@@ -458,3 +458,19 @@ The right-click menu gets one new line, **Scene**, with a submenu:
 | F27 on | One feature for each picked scene | one new file each | F24, the owner's picks |
 
 Done means: the forest campfire's pictures are the same as before, every scene passes the same picture tests in every situation, cycling is tested with a made-up clock, and a watch of at least 8 hours with cycling every hour stays under 60 MB.
+
+### Picked scenes (26 December 2026)
+
+The designs are in `docs/animations/animations.html` on the local branch `animation-looks` (7dddd3d), not merged yet. In the menu's order:
+
+| # | Scene (number on the demo page) | Notes |
+|---|---|---|
+| F24 | Forest campfire (1) | Already built, stays first |
+| F27 | Hot cocoa (5) | |
+| F28 | Snowman (6) | |
+| F29 | Rocket (7) | |
+| F30 | Dinosaur family (16) | All seven babies are always drawn: the awake ones show the week left, the others nap. The napping still needs the owner's yes. It has about twice the moving parts of the campfire, so measure memory and processor first |
+| F31 | Tiny planet (19) | |
+| F32 | Handheld game (23) | It fills the widget like a box, which section 4 of the spec rules out. The owner picked it knowing this, so the spec gets this one exception |
+
+Before building: draw the faded and signed-out states of the new scenes (missing in the designs), remove the drawing code of the rejected scenes, and update the spec.
