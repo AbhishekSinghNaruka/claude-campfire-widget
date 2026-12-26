@@ -32,6 +32,15 @@ namespace Campfire
         public const int MA_NOACTIVATE = 3;
         public const int HTCLIENT = 1;
 
+        // HeapSetInformation: every pool gives back to Windows the room it holds but doesn't use.
+        public const int HeapOptimizeResources = 3;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct HeapOptimizeInformation { public uint Version, Flags; }
+
+        [DllImport("kernel32.dll")]
+        public static extern bool HeapSetInformation(IntPtr heap, int what, ref HeapOptimizeInformation information, UIntPtr size);
+
         // SetWindowPos and GetWindow
         public static readonly IntPtr HWND_TOP = IntPtr.Zero;
         public static readonly IntPtr HWND_BOTTOM = new IntPtr(1);

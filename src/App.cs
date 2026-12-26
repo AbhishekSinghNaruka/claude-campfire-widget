@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Interop;
@@ -231,7 +232,7 @@ namespace Campfire
             menu.SignInRequested += SignIn;
             menu.QuitRequested += End;
             numbers.Changed += ShowNumbers;
-            numbers.CheckEnded += GC.Collect;          // the old picture's parts, so that memory stays under the limit
+            numbers.CheckEnded += FreeMemory;          // so that memory stays under the limit
 
             PlaceWindow();
             window.AlwaysOnTop = settings.AlwaysOnTop;
@@ -272,6 +273,18 @@ namespace Campfire
             window.Dispose();
             // Last: it may wait a moment for Claude Code to end, and the widget is off the screen by then.
             if (runner != null) runner.Dispose();
+        }
+
+        // ---- Memory ----
+
+        // The old picture's parts, then the room in Windows' own memory pools that they leave empty. Without the
+        // second step the pools keep that room and private memory creeps up all day.
+        internal static void FreeMemory()
+        {
+            GC.Collect();
+            var all = new Native.HeapOptimizeInformation { Version = 1 };
+            Native.HeapSetInformation(IntPtr.Zero, Native.HeapOptimizeResources, ref all,
+                (UIntPtr)Marshal.SizeOf(typeof(Native.HeapOptimizeInformation)));
         }
 
         // ---- The picture ----
