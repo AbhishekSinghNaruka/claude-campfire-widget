@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
 
 namespace Campfire
 {
@@ -190,6 +191,10 @@ namespace Campfire
         private readonly LaptopState laptop;
         private readonly TrayRing ring;                // null in tests without one
         private readonly MotionPauses pauses;
+        private readonly Func<DateTime> clockUtc;
+        private readonly SceneInterval otherInterval;
+        private readonly DispatcherTimer sceneTimer;   // stopped while nothing is due
+        private readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
         private bool ended, disposed;
 
         public event Action Ended;
@@ -217,6 +222,7 @@ namespace Campfire
             this.store = store;
             this.startup = startup;
             this.screens = screens;
+            this.clockUtc = clockUtc;
             settings = store.LoadSettings();
             view = new CampfireView();
             window = new WidgetWindow(view, view.SignInArea);
@@ -242,7 +248,17 @@ namespace Campfire
             numbers.Changed += ShowNumbers;
             numbers.CheckEnded += FreeMemory;          // so that memory stays under the limit
 
+            menu.SceneChosen += ChooseScene;
+            menu.NextSceneRequested += NextScene;
+            menu.SceneHoursChanged += SetSceneHours;
+            menu.OtherIntervalRequested += AskSceneHours;
+            otherInterval = new SceneInterval(SetSceneHours);
+            sceneTimer = new DispatcherTimer();
+            sceneTimer.Tick += delegate { LookAtScene(); };
+            SystemEvents.PowerModeChanged += WokeUp;
+
             PlaceWindow();
+            LookAtScene();                             // the stored scene, before the first picture
             window.AlwaysOnTop = settings.AlwaysOnTop;
             numbers.Start();                           // shows the first picture
             if (ring)
@@ -272,6 +288,9 @@ namespace Campfire
         {
             if (disposed) return;
             disposed = true;
+            SystemEvents.PowerModeChanged -= WokeUp;
+            sceneTimer.Stop();
+            otherInterval.Dispose();
             laptop.Dispose();
             numbers.Dispose();
             pauses.Dispose();
@@ -331,7 +350,9 @@ namespace Campfire
             {
                 Animation = settings.Animation,
                 AlwaysOnTop = settings.AlwaysOnTop,
-                StartWithWindows = startup.IsOn
+                StartWithWindows = startup.IsOn,
+                Scene = SceneTimer.Shown(settings, Scenes.Ids),
+                SceneHours = settings.SceneHours
             };
         }
 
@@ -367,6 +388,82 @@ namespace Campfire
             else startup.TurnOff();
         }
 
+        // ---- The scene ----
+
+        internal SceneInterval OtherInterval { get { return otherInterval; } }
+
+        // Moves on if the time has passed, shows the scene and waits for the next change.
+        internal void LookAtScene()
+        {
+            if (disposed) return;
+            if (SceneTimer.Advance(settings, Scenes.Ids, clockUtc())) SaveScene();
+            ShowScene();
+        }
+
+        private void ChooseScene(string id)
+        {
+            if (disposed) return;
+            SceneTimer.Choose(settings, id, clockUtc());
+            SaveScene();
+            ShowScene();
+        }
+
+        private void NextScene()
+        {
+            ChooseScene(SceneTimer.After(settings, Scenes.Ids));
+        }
+
+        private void SetSceneHours(int hours)
+        {
+            if (disposed) return;
+            SceneTimer.SetHours(settings, hours, clockUtc());
+            SaveScene();
+            ShowScene();
+        }
+
+        // After the menu has closed, or it would take the keyboard back.
+        private void AskSceneHours()
+        {
+            dispatcher.BeginInvoke(new Action(delegate
+            {
+                if (!disposed && !ended) otherInterval.Open(settings.SceneHours, menu.Place);
+            }));
+        }
+
+        private void SaveScene()
+        {
+            Change(delegate(Settings s)
+            {
+                s.Scene = settings.Scene;
+                s.SceneHours = settings.SceneHours;
+                s.SceneChangedUtc = settings.SceneChangedUtc;
+            });
+        }
+
+        private void ShowScene()
+        {
+            string id = SceneTimer.Shown(settings, Scenes.Ids);
+            if (view.Scene.Id != id)
+            {
+                view.SetScene(Scenes.Create(id));
+                FreeMemory();
+            }
+
+            sceneTimer.Stop();
+            DateTime? due = SceneTimer.Due(settings, Scenes.Ids);
+            if (due == null) return;
+            // At most an hour at a time, so that sleep and clock changes are noticed.
+            double wait = Math.Max(1, Math.Min(3600, (due.Value - clockUtc()).TotalSeconds));
+            sceneTimer.Interval = TimeSpan.FromSeconds(wait);
+            sceneTimer.Start();
+        }
+
+        // The event comes on another thread. A changed clock is noticed within the hour.
+        private void WokeUp(object sender, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == PowerModes.Resume) dispatcher.BeginInvoke(new Action(LookAtScene));
+        }
+
         private void SignIn()
         {
             if (!disposed) signIn();
@@ -376,6 +473,7 @@ namespace Campfire
         {
             if (ended || disposed) return;
             ended = true;
+            otherInterval.Close();
             if (ring != null) ring.Dispose();
             Action what = Ended;
             if (what != null) what();
