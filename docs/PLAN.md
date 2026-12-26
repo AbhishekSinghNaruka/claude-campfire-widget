@@ -28,7 +28,7 @@ Tell the orchestrator if any of these is wrong. They are easy to change.
 
 ## 3. Features
 
-There are 22 features in steps 2 to 6. F22 was added on 24 December 2026 and is built in step 3. Step 1 is the repository itself.
+There are 23 features in steps 2 to 6. F22 was added on 24 December 2026 and is built in step 3. F23 (less memory) was added on 26 December 2026 and is built in step 6. Step 1 is the repository itself.
 
 Rules for all of them:
 
@@ -388,7 +388,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
 | 4. Real numbers: F10 to F13 | In `main` since 24 Dec 2026, pull request 3 |
 | 5. Living on Windows: F14 to F19 | Accepted by the owner on 25 December 2026, into `main` through pull request 4. The owner added the firewall rule and turned on Start with Windows |
-| 6. Full day and README: F20, F21 | Built, reviewed, merged; 625 tests pass. Full-day watch, 25 December 2026, 12.7 hours: 0 connections (pass), memory up to 60.4 MB (fail, limit 60). F23 on `f22-memory` lowers the memory, then the watch runs again |
+| 6. Full day and README: F20, F21 | Built, reviewed, merged; 625 tests pass. Full-day watch, 25 December 2026, 12.7 hours: 0 connections (pass), memory up to 60.4 MB (fail, limit 60). F23 fixed two causes and is merged, 626 tests pass: Windows' memory pools kept unused room, and opening the menu loaded typing services. In a hard test (600 checks, menu opened 10 to 30 times) 60.8 MB became 57.6. The watch runs again with the new version, in `build\watch-day-2` |
 | 7. Choose or cycle scenes: F24 to F26, then one feature for each picked scene | Approved by the owner on 26 December 2026, section 11. Starts after step 6 is in `main` |
 
 ## 10. Agent workflow
