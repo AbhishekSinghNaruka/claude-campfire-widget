@@ -401,7 +401,7 @@ namespace Campfire.Tests
                     Check.True(f.Name == "Places" || f.Name == "CheckStartsWindow"
                         || !object.Equals(f.GetValue(OddSettings()), f.GetValue(new Settings())),
                         "OddSettings does not change " + f.Name);
-                Check.Equal(4, typeof(Settings).GetFields().Length, "number of settings (update this test)");
+                Check.Equal(7, typeof(Settings).GetFields().Length, "number of settings (update this test)");
             });
         }
 
@@ -418,6 +418,8 @@ namespace Campfire.Tests
                 {
                     foreach (object wrong in new object[] { "nonsense", 5, null, new object[] { 1 }, Missing.Value })
                     {
+                        // These are good values: any name is kept, and 5 hours is in range.
+                        if ((f.Name == "Scene" && "nonsense".Equals(wrong)) || (f.Name == "SceneHours" && 5.Equals(wrong))) continue;
                         var json = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(good);
                         string key = null;
                         foreach (string k in json.Keys)
@@ -888,6 +890,9 @@ namespace Campfire.Tests
         private static Settings OddSettings()
         {
             var s = new Settings { Animation = false, AlwaysOnTop = true, CheckStartsWindow = false };
+            s.Scene = "a scene";
+            s.SceneHours = 6;
+            s.SceneChangedUtc = new DateTime(2027, 3, 9, 8, 7, 6, DateTimeKind.Utc);
             s.Places["0,0,1920,1080"] = new Point(-1234.5625, 0.1 + 0.2);
             s.Places["two screens; \"b\" \\ \u00e9"] = new Point(99999.5, -7);
             return s;
@@ -1102,7 +1107,7 @@ namespace Campfire.Tests
                 Check.Equal(((DateTime)expected).Ticks, ((DateTime)actual).Ticks, what + " ticks");
                 Check.Equal(DateTimeKind.Utc, ((DateTime)actual).Kind, what + " kind");
             }
-            else if (expected is double || expected is string || expected is bool || expected is Point)
+            else if (expected is int || expected is double || expected is string || expected is bool || expected is Point)
                 Check.Equal(expected, actual, what);
             else if (expected is IDictionary)
             {
