@@ -85,9 +85,9 @@ function Show-Summary {
     if ($born.Count -eq 0) { $connections = 'NOT PROVEN (the widget was never seen)' }
     elseif ($errors -gt 0) { $connections = 'NOT PROVEN (some readings failed)' }
     if ($widget.Count -gt 0) { $connections = 'FAIL' }
-    if ($procs.Count -eq 0) { $memory = 'NOT PROVEN (never measured)' } elseif ($highest -ge 60) { $memory = 'FAIL' }
+    if ($procs.Count -eq 0) { $memory = 'NOT PROVEN (never measured)' } elseif ($highest -ge 75) { $memory = 'FAIL' }
     Write-Host "No connections from the widget: $connections"
-    Write-Host "Private memory under 60 MB: $memory"
+    Write-Host "Private memory under 75 MB: $memory"
     Write-Host 'Note: it looks four times a second, so a connection shorter than a quarter of a second can be missed.'
 }
 

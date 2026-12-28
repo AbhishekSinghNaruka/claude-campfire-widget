@@ -56,7 +56,7 @@ class Program
             Has(output, "CONNECTIONS FROM THE WIDGET: 0");
             Has(output, "Restarts of the widget: 1");
             Has(output, "No connections from the widget: NOT PROVEN YET (0 of 8 hours)");
-            Has(output, "Private memory under 60 MB: NOT PROVEN YET (0 of 8 hours)");
+            Has(output, "Private memory under 75 MB: NOT PROVEN YET (0 of 8 hours)");
             Has(output, "Checks (Claude Code runs) counted: 0");
         }
 
@@ -89,11 +89,11 @@ class Program
                 Has(output, "highest once-a-minute value: 50");
                 Has(output, "since the widget started (for information): 61");
                 Has(output, "No connections from the widget: PASS");
-                Has(output, "Private memory under 60 MB: PASS");
+                Has(output, "Private memory under 75 MB: PASS");
                 Check.Equal(1, Directory.GetFileSystemEntries(folder).Length, "files after -Summary");
                 File.AppendAllText(Path.Combine(folder, "watch.log"),
-                    "\r\n2030-01-01T01:12:00Z proc pid=2 seconds=60 private=61 peak=61.5 handles=301 gdi=21 user=11 cpu=0\r\n");
-                Has(Finish(Script(folder, "-Summary -Folder \"" + folder + "\"")), "Private memory under 60 MB: FAIL");
+                    "\r\n2030-01-01T01:12:00Z proc pid=2 seconds=60 private=76 peak=76.5 handles=301 gdi=21 user=11 cpu=0\r\n");
+                Has(Finish(Script(folder, "-Summary -Folder \"" + folder + "\"")), "Private memory under 75 MB: FAIL");
             }
             finally { Delete(folder); }
         }
@@ -120,7 +120,7 @@ class Program
                 Has(output, "(not watched): 1, 30 minutes");
                 Has(output, "from 2030-01-02T00:00:00Z to 2030-01-02T00:30:00Z, 30 minutes");
                 Has(output, "No connections from the widget: NOT PROVEN YET (1 of 8 hours)");
-                Has(output, "Private memory under 60 MB: NOT PROVEN YET (1 of 8 hours)");
+                Has(output, "Private memory under 75 MB: NOT PROVEN YET (1 of 8 hours)");
             }
             finally { Delete(folder); }
         }

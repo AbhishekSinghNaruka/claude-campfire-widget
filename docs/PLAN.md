@@ -157,7 +157,7 @@ The owner approved building F18 and F19 on 24 December 2026. No agent runs the f
 | Owns | `tools/watch-day.ps1` | `README.md`, `THIRD_PARTY_NOTICES.md` |
 | Needs | F01 to F19 | F01 to F20 |
 | Tests | A trial run catches a test program that does connect | Follow the removal steps, then check that nothing is left |
-| Done | One full day: no connections from the widget, under 60 MB | Someone new could follow it |
+| Done | One full day: no connections from the widget, under 75 MB | Someone new could follow it |
 
 ## 4. Order
 
@@ -388,7 +388,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
 | 4. Real numbers: F10 to F13 | In `main` since 24 Dec 2026, pull request 3 |
 | 5. Living on Windows: F14 to F19 | Accepted by the owner on 25 December 2026, into `main` through pull request 4. The owner added the firewall rule and turned on Start with Windows |
-| 6. Full day and README: F20, F21 | Built, reviewed, merged; 625 tests pass. Full-day watch, 25 December 2026, 12.7 hours: 0 connections (pass), memory up to 60.4 MB (fail, limit 60). F23 fixed two causes and is merged, 626 tests pass: Windows' memory pools kept unused room, and opening the menu loaded typing services. In a hard test (600 checks, menu opened 10 to 30 times) 60.8 MB became 57.6. The watch runs again with the new version, in `build\watch-day-2` On 26 December at 18:13 it jumped to 67.9 MB, when the owner changed the display from "second screen only" to "extend" and Windows loaded both graphics drivers into the widget; a fresh copy then starts at 63.8 MB. Fail again. F33 looked for a way out and found none: an empty WPF window already needs 62 MB with both drivers loaded. The owner is asked whether the limit may be 75 MB |
+| 6. Full day and README: F20, F21 | Built, reviewed, merged; 625 tests pass. Full-day watch, 25 December 2026, 12.7 hours: 0 connections (pass), memory up to 60.4 MB (fail, limit 60). F23 fixed two causes and is merged, 626 tests pass: Windows' memory pools kept unused room, and opening the menu loaded typing services. In a hard test (600 checks, menu opened 10 to 30 times) 60.8 MB became 57.6. The watch runs again with the new version, in `build\watch-day-2` On 26 December at 18:13 it jumped to 67.9 MB, when the owner changed the display from "second screen only" to "extend" and Windows loaded both graphics drivers into the widget; a fresh copy then starts at 63.8 MB. Fail again. F33 looked for a way out and found none: an empty WPF window already needs 62 MB with both drivers loaded. The owner raised the limit from 60 to 75 MB on 28 December 2026 |
 | 7. Choose or cycle scenes: F24 to F32 | Approved by the owner on 26 December 2026, section 11. Building on `step-7-scenes`, which starts from step 6. It goes into `main` after step 6. F24 is being built |
 
 ## 10. Agent workflow
@@ -445,7 +445,7 @@ The right-click menu gets one new line, **Scene**, with a submenu:
 4. Choosing a scene by hand starts the time again. Cycling stays on.
 5. If the clock was set back, the time starts again from now.
 6. Animation off still means no motion. The scene can still change, as a still picture.
-7. Only the scene on show is kept in memory. The limits stay: under 60 MB, at most 2% of one core while moving.
+7. Only the scene on show is kept in memory. The limits stay: under 75 MB, at most 2% of one core while moving.
 8. The settings file gets three more values: the scene, the hours between changes, and the time of the last change. An unknown scene name falls back to the forest campfire. No usage numbers, no internet.
 
 ### Features

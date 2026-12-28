@@ -196,7 +196,7 @@ Only the parts of their code that fetch usage and contact other services were re
 - Every situation in section 4 has been shown on screen using sample data.
 - Over a full day of use, a connection log shows none from the widget.
 - It survives sleep, a restart, unplugging the monitor, Win + D and no internet.
-- The widget itself stays under 60 MB of memory and close to 0% processor when its animation is paused.
+- The widget itself stays under 75 MB of memory and close to 0% processor when its animation is paused.
 - You can remove it completely using one short list of steps.
 
 ## 12. Build order
