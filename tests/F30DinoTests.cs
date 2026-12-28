@@ -99,7 +99,7 @@ namespace Campfire.Tests
                         PartPose first = view.Scene.ShownPose(part.Index, view.ShownStage, 0);
                         bool moves = false;
                         for (int f = 1; f < 100; f++)
-                            moves |= !first.Equals(view.Scene.ShownPose(part.Index, view.ShownStage, f * 0.2));
+                            moves |= !first.Equals(view.Scene.ShownPose(part.Index, view.ShownStage, f * 0.25));
                         Check.True(moves, (DinoPart)part.Index + " never moves in stage " + view.ShownStage);
                         Matrix still = part.Matrix;
                         part.Move(5, 5, 1, 1, 0.5);
@@ -111,7 +111,7 @@ namespace Campfire.Tests
             });
         }
 
-        public static void FramesGoForwardAtFiveASecond()
+        public static void FramesGoForwardAtFourASecond()
         {
             Scene scene = null;
             Pictures.OnSta(delegate { scene = new DinoScene(); });
@@ -121,7 +121,7 @@ namespace Campfire.Tests
                 for (int i = 0; i < 5000; i++)
                 {
                     double next = scene.NextFrame(stage, time);
-                    Check.True(next > time + 0.19 && next < time + 0.21, "next frame after " + time + " is " + next);
+                    Check.True(next > time + 0.24 && next < time + 0.26, "next frame after " + time + " is " + next);
                     Check.True(Math.Abs(scene.FrameAt(stage, next) - next) < 1e-6, "frame at " + next);
                     Check.True(Math.Abs(scene.FrameAt(stage, next - 0.01) - time) < 1e-6, "just before " + next);
                     time = next;
@@ -184,7 +184,7 @@ namespace Campfire.Tests
                             && p.Index <= (int)DinoPart.Smoke))
                             for (int f = 0; f < 200; f++)
                             {
-                                PartPose pose = view.Scene.ShownPose(part.Index, view.ShownStage, f * 0.2);
+                                PartPose pose = view.Scene.ShownPose(part.Index, view.ShownStage, f * 0.25);
                                 if (pose.Opacity == 0) continue;
                                 part.Move(pose.X, pose.Y, pose.ScaleX, pose.ScaleY, pose.Opacity, pose.Angle);
                                 Rect box = part.Matrix.IsIdentity ? VisualTreeHelper.GetDescendantBounds(part.Picture)

@@ -16,7 +16,7 @@ namespace Campfire
 
     public sealed class DinoScene : Scene
     {
-        private const double FrameLength = 0.2;     // five frames a second in every stage
+        private const double FrameLength = 0.25;    // four frames a second: five went over the processor limit
         private const int Babies = 7;
         private const double Floor = 97;            // where the babies stand
 
