@@ -301,7 +301,7 @@ namespace Campfire.Tests
 
         public static void ManyChecksLeaveNoHandlesOrThreads()
         {
-            using (var box = new Box(Current, LongLimit))
+            using (var box = new Box())
             {
                 box.Plan("check", "out=" + Sample("f02-normal.jsonl"));
                 for (int i = 0; i < 5; i++) box.Runner.Check();
