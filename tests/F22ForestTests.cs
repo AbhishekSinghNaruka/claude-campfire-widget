@@ -97,7 +97,7 @@ namespace Campfire.Tests
                 screens.Add(a.State + " " + a.PlateText);
             }
             foreach (string screen in new[] { "Live ", "Faded Reset due, checking", "Faded From time", "SignIn Sign in",
-                "Error Checking", "Error No internet", "Error Can't update", "Error Report changed",
+                "Error Checking", "Error Can't update yet", "Error Report changed",
                 "Error Claude Code not found", "Error Claude Code too old" })
                 Check.True(screens.Contains(screen), "no row gives <" + screen + ">, only " + string.Join(", ", screens));
         }

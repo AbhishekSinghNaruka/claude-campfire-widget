@@ -144,7 +144,7 @@ namespace Campfire.Tests
                 r.CheckAt("10:05:10", Bad(CheckOutcome.NoLimits));
                 r.Shows("no internet");
                 Check.Equal(ScreenState.Live, r.Model().State, "state after 5 minutes");
-                Check.True(r.Model().Message.StartsWith("No internet. These numbers are from "), "message: " + r.Model().Message);
+                Check.True(r.Model().Message.StartsWith("Can't update yet. These numbers are from "), "message: " + r.Model().Message);
                 r.CheckAt("10:10:10", Bad(CheckOutcome.NoLimits));
                 r.NoCheckAt("10:16:00", "after two failures, sooner than 10 minutes");
                 r.CheckAt("10:20:30", Bad(CheckOutcome.NoLimits));
@@ -156,6 +156,30 @@ namespace Campfire.Tests
                 r.Shows("internet is back");
                 Check.Equal(ScreenState.Live, r.Model().State, "state with the internet back");
                 r.IsSaved("internet is back");
+            }
+        }
+
+        public static void TheHoverSaysWhenTheNextTryIs()
+        {
+            using (var r = new Rig())
+            {
+                r.Start();
+                r.End(r.Normal());
+                r.CheckAt("10:05:10", Bad(CheckOutcome.NoLimits));
+                Check.True(r.Model().HoverText.EndsWith("\nNext try at 3:40 PM"), "hover: " + r.Model().HoverText);
+                r.Live.SetPaused(true);
+                Check.True(!r.Model().HoverText.Contains("Next try"), "while paused: " + r.Model().HoverText);
+                r.Clock.Now = r.At("10:06:30");
+                r.Live.SetPaused(false);
+                r.Begun("unlocking");
+                Check.True(!r.Model().HoverText.Contains("Next try"), "during a check: " + r.Model().HoverText);
+                r.End(Bad(CheckOutcome.NoLimits));
+                r.Clock.Now = r.At("14:30:00");
+                Check.Equal("Reset due, checking", r.Model().PlateText, "no check since the reset");
+                r.Poke();
+                r.Begun("after the reset");
+                r.End(Bad(CheckOutcome.NoLimits));
+                Check.Equal("Can't update yet", r.Model().PlateText, "a failed check since the reset");
             }
         }
 
@@ -186,7 +210,7 @@ namespace Campfire.Tests
                 r.Start();
                 r.End(null);
                 r.Shows("after an exception");
-                Check.Equal("Can't update", r.Model().PlateText, "plate after an exception");
+                Check.Equal("Can't update yet", r.Model().PlateText, "plate after an exception");
                 Check.True(r.Log().Contains("Z Failed\r\n"), "no Failed in the log: " + r.Log());
                 Check.True(!r.Model().HoverText.Contains("secret"), "the exception's text is on the screen");
                 r.CheckAt("10:05:10", r.Normal("10:05:10"));
@@ -1306,7 +1330,10 @@ namespace Campfire.Tests
                 Reading shown = good;
                 if (startsWindow && good != null && good.FiveHour != null && good.FiveHour.ResetsAtUtc <= Clock.Now)
                     shown = new Reading { TakenAtUtc = good.TakenAtUtc, Weekly = good.Weekly, ModelWeekly = good.ModelWeekly, SignInEndsUtc = good.SignInEndsUtc };
-                Check.Equal(Text(ScreenRules.Build(last, shown, five, week, Clock.Now, India, American)), Text(Model()), "the screen, " + when);
+                // The "Next try" line depends on the timing, so it has its own test.
+                ScreenModel seen = Model();
+                seen.HoverText = Regex.Replace(seen.HoverText, "\nNext try at .*$", "");
+                Check.Equal(Text(ScreenRules.Build(last, shown, five, week, Clock.Now, India, American)), Text(seen), "the screen, " + when);
             }
 
             public void IsSaved(string when)

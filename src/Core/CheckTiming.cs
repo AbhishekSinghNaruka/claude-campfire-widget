@@ -22,7 +22,7 @@ namespace Campfire
     {
         private const int PluggedInMinutes = 5;
         private const int BatteryMinutes = 15;
-        private const int LongestMinutes = 60;
+        private const int LongestMinutes = 15;
         private const int MostFailures = 1000;
         // Claude Code repeats its answer this long, so an earlier check gains nothing.
         private static readonly TimeSpan Shortest = TimeSpan.FromSeconds(60);

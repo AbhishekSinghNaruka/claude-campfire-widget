@@ -179,19 +179,19 @@ namespace Campfire.Tests
                 TimingState s = Ok();
                 s.LastOutcome = outcome;
                 s.Failures = outcome == CheckOutcome.Ok ? 0 : 3;
-                Is(Min(outcome == CheckOutcome.Ok ? 5 : 20), s, T0, outcome.ToString());
+                Is(Min(outcome == CheckOutcome.Ok ? 5 : 15), s, T0, outcome.ToString());
                 s.OnBattery = true;
-                Is(Min(outcome == CheckOutcome.Ok ? 15 : 60), s, T0, outcome + " on battery");
+                Is(Min(15), s, T0, outcome + " on battery");
             }
         }
 
-        public static void FailureWaitDoublesUpToOneHour()
+        public static void FailureWaitDoublesUpToFifteenMinutes()
         {
             int[] failures = { int.MinValue, -1, 0, 1, 2, 3, 4, 5, 6, 7, 31, 32, 33, 34, 63, 64, 65, 66, 999, 1000, int.MaxValue - 1, int.MaxValue };
             foreach (int n in failures)
             {
-                int plugged = n <= 1 ? 5 : n == 2 ? 10 : n == 3 ? 20 : n == 4 ? 40 : 60;
-                int battery = n <= 1 ? 15 : n == 2 ? 30 : 60;
+                int plugged = n <= 1 ? 5 : n == 2 ? 10 : 15;
+                int battery = 15;
                 TimingState s = Failed(n);
                 Is(Min(plugged), s, T0, "failures " + n);
                 Is(Min(plugged), s, Min(plugged) - Tick, "failures " + n + ", one tick before");
@@ -325,7 +325,7 @@ namespace Campfire.Tests
             s.LastCheckUtc = Min(10).AddSeconds(5);
             Is(Min(14).AddSeconds(5), s, Min(11), "then the weekly one");
             s.LastCheckUtc = Min(14).AddSeconds(5);
-            Is(Min(34).AddSeconds(5), s, Min(15), "then the failure wait");
+            Is(Min(29).AddSeconds(5), s, Min(15), "then the failure wait");
 
             s.LastGood = Read(T0, Min(14), Min(10));
             s.LastCheckUtc = Min(10).AddSeconds(5);
@@ -339,7 +339,7 @@ namespace Campfire.Tests
             s.LastCheckUtc = Min(10).AddSeconds(5);
             Is(Min(10).AddSeconds(65), s, Min(10).AddSeconds(6), "second reset held back");
             s.LastCheckUtc = Min(10).AddSeconds(65);
-            Is(Min(30).AddSeconds(65), s, Min(10).AddSeconds(66), "then the failure wait");
+            Is(Min(25).AddSeconds(65), s, Min(10).AddSeconds(66), "then the failure wait");
         }
 
         public static void ResetAgainstAskedAndWoke()
@@ -674,8 +674,10 @@ namespace Campfire.Tests
                 };
                 app.RunUntil(Min(436));
                 string expected = battery
-                    ? Minutes(0, 15, 30, 60, 120, 180, 240, 300, 360, 420, 435)
-                    : Minutes(0, 5, 10, 20, 40, 80, 140, 200, 260, 320, 380, 385, 390, 395, 400, 405, 410, 415, 420, 425, 430, 435);
+                    ? Minutes(0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225, 240, 255, 270,
+                        285, 300, 315, 330, 345, 360, 375, 390, 405, 420, 435)
+                    : Minutes(0, 5, 10, 20, 35, 50, 65, 80, 95, 110, 125, 140, 155, 170, 185, 200, 215, 230, 245, 260,
+                        275, 290, 305, 320, 335, 350, 365, 370, 375, 380, 385, 390, 395, 400, 405, 410, 415, 420, 425, 430, 435);
                 Check.Equal(expected, app.Since(T0), "battery " + battery);
                 Check.Equal(0, app.S.Failures, "recovered");
             }
@@ -703,7 +705,7 @@ namespace Campfire.Tests
         {
             App app = ResetApp(delegate(DateTime now) { return Result(CheckOutcome.Failed, null); });
             app.RunUntil(Min(150));
-            Check.Equal("0 300 600 725 1025 1625 2825 5225 8825", app.Since(T0), "failed answer");
+            Check.Equal("0 300 600 725 1025 1625 2525 3425 4325 5225 6125 7025 7925 8825", app.Since(T0), "failed answer");
         }
 
         public static void AResetWithAnUnchangedAnswer()
@@ -747,13 +749,13 @@ namespace Campfire.Tests
                 return now > T0 ? Result(CheckOutcome.NoLimits, null) : Good(now, Min(150), T0.AddDays(5));
             };
             app.RunUntil(T0.AddHours(8));
-            Check.Equal(Minutes(0, 5, 10, 20, 40, 80, 140), app.Since(T0), "no check after the window ended");
+            Check.Equal(Minutes(0, 5, 10, 20, 35, 50, 65, 80, 95, 110, 125, 140), app.Since(T0), "no check after the window ended");
 
             app.Lock();
             app.RunUntil(T0.AddHours(9));
             app.Unlock();
             app.RunUntil(T0.AddHours(10));
-            Check.Equal(7, app.Checks.Count, "no check on unlocking");
+            Check.Equal(12, app.Checks.Count, "no check on unlocking");
 
             app.Click();
             app.RunUntil(T0.AddHours(12));
