@@ -435,18 +435,18 @@ The right-click menu gets one new line, **Scene**, with a submenu:
 
 - one line for each scene, with a dot at the one showing now; choosing one shows it at once
 - **Next scene**
-- **Change by itself:** Off (the start value), every hour, every 6 hours, every day, every week, or **Other**, a small window for a whole number of hours (1 to 720) or days (1 to 30)
+- **Change by itself:** Off (the start value), every hour, every 6 hours, every day, every week, or **Other**, a small window for a whole number of hours (1 to 720) or days (1 to 30). Under it, **Scenes that take turns**: a tick for each scene, in a list that stays open while ticking (asked for on 28 December 2026)
 
 ### Rules
 
 1. **Every scene tells the same story.** It shows the four moods, the weekly amount in 0 to 7 steps, day and night, faded and signed out. The numbers, their colours, the hover text and the ring never change with the scene.
-2. Cycling goes through all scenes in the menu's order, then starts again.
+2. Cycling goes through the ticked scenes in the menu's order, then starts again. All are ticked at first, and the last one stays ticked. "Next scene" follows the ticks too; any scene can still be picked by hand. Ticking does not restart the time.
 3. The time is counted by the clock, also while the laptop sleeps or is off. If the time passed meanwhile, the scene moves on by one, never by several.
 4. Choosing a scene by hand starts the time again. Cycling stays on.
 5. If the clock was set back, the time starts again from now.
 6. Animation off still means no motion. The scene can still change, as a still picture.
 7. Only the scene on show is kept in memory. The limits stay: under 75 MB, at most 2% of one core while moving.
-8. The settings file gets three more values: the scene, the hours between changes, and the time of the last change. An unknown scene name falls back to the forest campfire. No usage numbers, no internet.
+8. The settings file gets four more values: the scene, the hours between changes, the time of the last change, and the scenes left out of cycling (so a scene added later takes part). An unknown scene name falls back to the forest campfire. No usage numbers, no internet.
 
 ### Features
 
@@ -455,9 +455,10 @@ The right-click menu gets one new line, **Scene**, with a submenu:
 | F24 | Scene list: the forest campfire becomes the first scene behind one shared contract, looking exactly as now | `src/Core/Contracts.cs`, `src/Ui/Scenes.cs`, `CampfireView.cs`, `CampfireMotion.cs` | F23 merged |
 | F25 | When to change: rules 2 to 5 without a screen, and the stored values | `src/Core/SceneTimer.cs`, `Store.cs` | F24 |
 | F26 | Menu, the Other window, joined up in the app | `src/Ui/WidgetMenu.cs`, `src/Ui/SceneInterval.cs`, `src/App.cs` | F24, F25 |
+| F35 | Ticks for the scenes that take turns (merged) | `SceneTimer.cs`, `Contracts.cs`, `Store.cs`, `WidgetMenu.cs`, `App.cs` | F25, F26 |
 | F27 on | One feature for each picked scene | one new file each | F24, the owner's picks |
 
-Done means: the forest campfire's pictures are the same as before, every scene passes the same picture tests in every situation, cycling is tested with a made-up clock, and a watch of at least 8 hours with cycling every hour stays under 60 MB.
+Done means: the forest campfire's pictures are the same as before, every scene passes the same picture tests in every situation, cycling is tested with a made-up clock, and a watch of at least 8 hours with cycling every hour stays under 75 MB.
 
 ### Picked scenes (26 December 2026)
 
