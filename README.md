@@ -75,7 +75,7 @@ It checks every 5 minutes when plugged in and every 15 on battery.
 | Problem | What to do |
 |---|---|
 | **Sign in** button | Your sign-in ended (it lasts about a month). Press it and finish in the browser |
-| "No internet" | Check your connection. The widget tries again by itself |
+| "Can't update yet" | Check your connection. If it is fine, Anthropic's server may be busy. The widget tries again by itself, at most 15 minutes apart; hover to see when |
 | "Reset due, checking" | A limit's reset time passed. Wait for the next check or click the campfire |
 | "Claude Code not found" or "too old" | Install or update Claude Code, then click the campfire |
 | "Report changed" | Claude Code's answer has changed. The widget needs an update |

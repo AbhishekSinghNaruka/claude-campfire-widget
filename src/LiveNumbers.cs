@@ -94,7 +94,8 @@ namespace Campfire
                     SignInEndsUtc = reading.SignInEndsUtc
                 };
             }
-            return ScreenRules.Build(last, reading, five, week, now, zone, culture);
+            DateTime? next = checking ? null : CheckTiming.Next(state, now);
+            return ScreenRules.Build(last, reading, five, week, now, zone, culture, state.LastCheckUtc, next);
         }
 
         public void CheckNow()

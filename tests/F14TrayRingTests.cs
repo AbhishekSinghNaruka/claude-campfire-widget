@@ -144,7 +144,7 @@ namespace Campfire.Tests
         public static void TipForSignInAndErrorHasNoNumbers()
         {
             Check.Equal("Claude Campfire\nSign in", Tip(Model(ScreenState.SignIn, 51, 16, "Sign in")), "sign in");
-            foreach (string plate in new[] { "Checking", "No internet", "Can't update", "Claude Code not found", "Claude Code too old", "Report changed" })
+            foreach (string plate in new[] { "Checking", "Can't update yet", "Claude Code not found", "Claude Code too old", "Report changed" })
                 Check.Equal("Claude Campfire\n" + plate, Tip(Model(ScreenState.Error, 51, 16, plate)), "error");
         }
 

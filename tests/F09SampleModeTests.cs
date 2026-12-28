@@ -79,13 +79,13 @@ namespace Campfire.Tests
             Numbers("Week may run out early", ScreenState.Live, null, Stage.Medium, 75, 50, 4, "Weekly may run out ..."),
             Numbers("Sign-in ends soon", ScreenState.Live, null, Stage.Low, 84, 90, 7, "Sign in again by ..."),
             Numbers("Old numbers", ScreenState.Faded, "From ...", Stage.Medium, 45, 67, 5, "These numbers are from ..."),
-            Numbers("No internet, recent numbers", ScreenState.Live, null, Stage.Medium, 45, 67, 5, "No internet. These numbers are from ..."),
-            Numbers("No internet, old numbers", ScreenState.Faded, "From ...", Stage.Medium, 45, 67, 5, "No internet. These numbers are from ..."),
-            Numbers("Can't update, old numbers", ScreenState.Faded, "From ...", Stage.Medium, 45, 67, 5, "Can't update. These numbers are from ..."),
+            Numbers("No internet, recent numbers", ScreenState.Live, null, Stage.Medium, 45, 67, 5, "Can't update yet. These numbers are from ..."),
+            Numbers("No internet, old numbers", ScreenState.Faded, "From ...", Stage.Medium, 45, 67, 5, "Can't update yet. These numbers are from ..."),
+            Numbers("Can't update, old numbers", ScreenState.Faded, "From ...", Stage.Medium, 45, 67, 5, "Can't update yet. These numbers are from ..."),
             Numbers("Reset due", ScreenState.Faded, "Reset due, checking", Stage.Medium, 45, 67, 5, "Reset due, checking"),
             Without("First check", ScreenState.Error, "Checking", "Checking your usage"),
-            Without("No internet, no numbers yet", ScreenState.Error, "No internet", "No internet. The widget will try again"),
-            Without("Can't update, no numbers yet", ScreenState.Error, "Can't update", "Can't update. The widget will try again"),
+            Without("No internet, no numbers yet", ScreenState.Error, "Can't update yet", "Can't update yet"),
+            Without("Can't update, no numbers yet", ScreenState.Error, "Can't update yet", "Can't update yet"),
             Without("Sign-in ended", ScreenState.SignIn, "Sign in", "Sign in to see your usage"),
             Without("Claude Code not found", ScreenState.Error, "Claude Code not found",
                 "Claude Code wasn't found: install it, then click the widget to check again."),
@@ -370,10 +370,9 @@ namespace Campfire.Tests
                 Some(numbers, m => m.RingTone == tone, "ring in " + tone);
             }
 
-            // Every outcome of a check, by what only that outcome can show. Failed and TimedOut look the same.
+            // Every outcome of a check, by what only that outcome can show. NoLimits, Failed and TimedOut look the same.
             Some(all, m => m.State == ScreenState.Live && m.Message.StartsWith("On track"), "outcome Ok");
-            Some(all, m => m.PlateText == "No internet", "outcome NoLimits");
-            Some(all, m => m.PlateText == "Can't update", "outcome Failed or TimedOut");
+            Some(all, m => m.PlateText == "Can't update yet", "outcome NoLimits, Failed or TimedOut");
             Some(all, m => m.PlateText == "Sign in" && m.State == ScreenState.SignIn, "outcome SignInEnded");
             Some(all, m => m.PlateText == "Claude Code not found", "outcome ClaudeMissing");
             Some(all, m => m.PlateText == "Claude Code too old", "outcome ClaudeTooOld");
@@ -382,7 +381,7 @@ namespace Campfire.Tests
             // "The bottom line", in its order. "Both limits reached" is not in the brief's table.
             foreach (string start in new[]
             {
-                "No internet. These numbers are from ", "Can't update. These numbers are from ",
+                "Can't update yet. These numbers are from ",
                 "5-hour limit reached. Weekly still has ", "Weekly limit reached. 5-hour still has ",
                 "5-hour may run out ", "Weekly may run out ", "5-hour has ", "Sign in again by ", "On track until both resets"
             })
