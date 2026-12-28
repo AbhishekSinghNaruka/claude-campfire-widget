@@ -124,9 +124,9 @@ namespace Campfire
     public static class Scenes
     {
         private static readonly ReadOnlyCollection<string> ids =
-            new ReadOnlyCollection<string>(new[] { "campfire", "cocoa", "snowman", "rocket", "planet", "game" });
+            new ReadOnlyCollection<string>(new[] { "campfire", "cocoa", "snowman", "rocket", "dinos", "planet", "game" });
         private static readonly ReadOnlyCollection<string> names =
-            new ReadOnlyCollection<string>(new[] { "Forest campfire", "Hot cocoa", "Snowman", "Rocket", "Tiny planet", "Handheld game" });
+            new ReadOnlyCollection<string>(new[] { "Forest campfire", "Hot cocoa", "Snowman", "Rocket", "Dinosaur family", "Tiny planet", "Handheld game" });
 
         public static IList<string> Ids { get { return ids; } }
         public static IList<string> Names { get { return names; } }
@@ -139,6 +139,7 @@ namespace Campfire
                 case "cocoa": return new CocoaScene();
                 case "snowman": return new SnowmanScene();
                 case "rocket": return new RocketScene();
+                case "dinos": return new DinoScene();
                 case "planet": return new PlanetScene();
                 case "game": return new GameScene();
                 default: return new CampfireScene();
