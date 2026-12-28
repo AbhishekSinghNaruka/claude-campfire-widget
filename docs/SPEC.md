@@ -69,11 +69,11 @@ The mascot is a small blocky orange character drawn for this widget and inspired
 
 ### The bottom line
 
-While all is well, the hover text has only the three lines above, and messages 2, 3, 4 and 6 are worked out but not shown (owner, 24 Dec 2026). A problem (1), "Reset due, checking" and the sign-in reminder (5) show as a first line. When the numbers on the campfire are faded, the hover text still gives the percentages.
+While all is well, the hover text has only the three lines above, and messages 2, 3, 4 and 6 are worked out but not shown (owner, 24 Dec 2026). A problem (1), "Reset due, checking" and the sign-in reminder (5) show as a first line. After a failed check the last line is "Next try at 5:03 PM", if a check is planned (not while paused). When the numbers on the campfire are faded, the hover text still gives the percentages.
 
 Only one message applies at a time. The first that applies wins:
 
-1. Can't update: "No internet. These numbers are from 4:51 PM"
+1. Can't update: "Can't update yet. These numbers are from 4:51 PM". With no numbers yet: "Can't update yet"
 2. Limit reached: "5-hour limit reached. Weekly still has 55% left"
 3. Forecast to run out before the reset: "Weekly may run out Fri, about 1 AM"
 4. At 25% left or less: "5-hour has 18% left"
@@ -98,6 +98,8 @@ If the sign-in has ended, the object goes still and a small **Sign in** button a
 | Limit reached | Mascot exhausted, 0%, and that limit's reset time turns bright |
 | Last good check over 20 minutes old | Object fades and shows the time of the numbers |
 | A reset time passes before a new check | "Reset due, checking". It never assumes 0% |
+| A check ends after the reset time and fails | "Can't update yet". It still never assumes 0% |
+| A check fails: offline, "too many requests" or anything else | "Can't update yet". It never claims "No internet", because it can't tell |
 | Claude Code missing or too old | One sentence saying so, and what to do |
 | The report has changed format | "Claude Code's report changed. The widget needs an update." No guessed numbers |
 
@@ -138,7 +140,7 @@ If the sign-in has ended, the object goes still and a small **Sign in** button a
 | On battery | Every 15 minutes |
 | Just after a reset, waking or unlocking | Straight away |
 | Locked or asleep | Never |
-| After a failure | Wait longer each time, up to 1 hour |
+| After a failure | Wait longer each time, up to 15 minutes, plugged in or on battery |
 
 Claude Code reuses a reading for 60 seconds, so checking more often than once a minute gains nothing.
 
@@ -248,7 +250,7 @@ claude.exe -p /usage --output-format stream-json --verbose --safe-mode --strict-
 ```
 
 - `percent` is what is **used**. The widget shows 100 minus that, never below 0.
-- With no internet, `limits` is `null` while the exit code is still 0 and `is_error` is still false.
+- With no internet, `limits` is `null` while the exit code is still 0 and `is_error` is still false. `rate_limits` or `limits` is also `null` when Anthropic's server answers "too many requests" (seen 28 December 2026), so the two can't be told apart.
 - With the all-in-one privacy setting and no saved reading, `rate_limits` itself is `null`.
 - **Not seen yet:** the report when no 5-hour window is running. Accept a missing `session` entry or an empty `resets_at`, and save a real sample when it happens.
 - Match limits by `kind`, and ignore kinds and fields you don't know.

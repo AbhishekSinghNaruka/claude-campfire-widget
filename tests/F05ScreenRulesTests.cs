@@ -127,10 +127,10 @@ namespace Campfire.Tests
             c.Good = null;
             c.Last = null;
             HasNoNumbers(ScreenState.Error, "Checking", "Checking your usage", c.Build(), "nothing yet");
-            HasNoNumbers(ScreenState.Error, "No internet", "No internet. The widget will try again",
+            HasNoNumbers(ScreenState.Error, "Can't update yet", "Can't update yet",
                 c.Outcome(CheckOutcome.NoLimits).Build(), "NoLimits");
             foreach (CheckOutcome outcome in new[] { CheckOutcome.Failed, CheckOutcome.TimedOut, CheckOutcome.Ok })
-                HasNoNumbers(ScreenState.Error, "Can't update", "Can't update. The widget will try again",
+                HasNoNumbers(ScreenState.Error, "Can't update yet", "Can't update yet",
                     c.Outcome(outcome).Build(), outcome + " without a reading");
         }
 
@@ -139,11 +139,11 @@ namespace Campfire.Tests
             Case c = new Case();
             c.R.Weekly = null;
             c.Week = null;
-            HasNoNumbers(ScreenState.Error, "Can't update", "Can't update. The widget will try again", c.Build(), "Ok");
+            HasNoNumbers(ScreenState.Error, "Can't update yet", "Can't update yet", c.Build(), "Ok");
             c.Good = null;
-            HasNoNumbers(ScreenState.Error, "Can't update", "Can't update. The widget will try again", c.Build(), "Ok, only in last");
+            HasNoNumbers(ScreenState.Error, "Can't update yet", "Can't update yet", c.Build(), "Ok, only in last");
             c.Good = c.R;
-            HasNoNumbers(ScreenState.Error, "No internet", "No internet. The widget will try again",
+            HasNoNumbers(ScreenState.Error, "Can't update yet", "Can't update yet",
                 c.Outcome(CheckOutcome.NoLimits).Build(), "NoLimits");
             c.Last = null;
             HasNoNumbers(ScreenState.Error, "Checking", "Checking your usage", c.Build(), "last null");
@@ -177,7 +177,7 @@ namespace Campfire.Tests
         {
             foreach (CheckOutcome outcome in new[] { CheckOutcome.NoLimits, CheckOutcome.Failed, CheckOutcome.TimedOut })
             {
-                string message = (outcome == CheckOutcome.NoLimits ? "No internet" : "Can't update")
+                string message = "Can't update yet"
                     + ". These numbers are from 12:00 PM";
                 Case c = new Case().Outcome(outcome);
                 ScreenIs(ScreenState.Live, null, message, c.Build(), outcome + ", 1 min");
@@ -256,7 +256,7 @@ namespace Campfire.Tests
                         if (situation == "sign-in") c.R.SignInEndsUtc = Jan(4);
                         if (old) c.Now = Jan(2, 6, 51);
                         string message = checkWorked ? "These numbers are from 12:00 PM"
-                            : (outcome == CheckOutcome.NoLimits ? "No internet" : "Can't update") + ". These numbers are from 12:00 PM";
+                            : "Can't update yet. These numbers are from 12:00 PM";
                         ScreenIs(old ? ScreenState.Faded : ScreenState.Live, old ? "From 12:00 PM" : null, message, c.Build(),
                             string.Format("{0} over {1}, old: {2}", Name(outcome), situation, old));
                     }
@@ -773,9 +773,9 @@ namespace Campfire.Tests
         {
             var problems = new Dictionary<CheckOutcome, string>
             {
-                { CheckOutcome.NoLimits, "No internet. These numbers are from " },
-                { CheckOutcome.Failed, "Can't update. These numbers are from " },
-                { CheckOutcome.TimedOut, "Can't update. These numbers are from " }
+                { CheckOutcome.NoLimits, "Can't update yet. These numbers are from " },
+                { CheckOutcome.Failed, "Can't update yet. These numbers are from " },
+                { CheckOutcome.TimedOut, "Can't update yet. These numbers are from " }
             };
             foreach (KeyValuePair<CheckOutcome, string> p in problems)
             {
