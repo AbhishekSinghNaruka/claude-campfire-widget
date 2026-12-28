@@ -20,6 +20,7 @@ namespace Campfire
         public IList<string> SceneNames = Scenes.Names;
         public string Scene;                           // the one on show
         public int SceneHours;                         // 0: off
+        public IList<string> ScenesLeftOut;            // ids that don't take turns; null: none
     }
 
     public sealed class WidgetMenu : IDisposable
@@ -28,7 +29,7 @@ namespace Campfire
         private ContextMenuStrip menu;                 // built when first needed, because it costs memory
         private ToolStripMenuItem animation, alwaysOnTop, startWithWindows;
         private ToolStripMenuItem nextScene, byItself, other;
-        private ToolStripMenuItem[] scenes, intervals;
+        private ToolStripMenuItem[] scenes, intervals, turns;
         private bool disposed;
 
         private static readonly int[] Hours = { 0, 1, 6, 24, 168 };
@@ -45,6 +46,7 @@ namespace Campfire
         public event Action NextSceneRequested;
         public event Action<int> SceneHoursChanged;
         public event Action OtherIntervalRequested;
+        public event Action<string, bool> SceneTurnChanged;   // the scene's id and whether it now takes turns
 
         internal Drawing.Point Place { get; private set; }   // where it was last opened
 
@@ -112,6 +114,18 @@ namespace Campfire
             for (int i = 0; i < intervals.Length; i++) intervals[i].Checked = Hours[i] == now.SceneHours;
             other.Checked = !Hours.Contains(now.SceneHours);
             other.Text = other.Checked ? "Other (every " + Length(now.SceneHours) + ")..." : "Other...";
+            SetTurns(now);
+        }
+
+        // The last ticked scene is greyed out, so that it can't be unticked.
+        private void SetTurns(MenuState now)
+        {
+            IList<string> ticked = SceneTimer.TakingTurns(now.ScenesLeftOut, now.SceneIds);
+            foreach (ToolStripMenuItem item in turns)
+            {
+                item.Checked = ticked.Contains((string)item.Tag);
+                item.Enabled = !item.Checked || ticked.Count > 1;
+            }
         }
 
         private static string Length(int hours)
@@ -147,6 +161,31 @@ namespace Campfire
                 intervals[i] = Sub(byItself, HourNames[i], delegate { if (SceneHoursChanged != null) SceneHoursChanged(hours); });
             }
             other = Sub(byItself, "Other...", delegate { Raise(OtherIntervalRequested); });
+            byItself.DropDownItems.Add(new ToolStripSeparator());
+            AddTurns(now);
+        }
+
+        // Its own list keeps the usual tick, and stays open so that several can be ticked in a row.
+        private void AddTurns(MenuState now)
+        {
+            ToolStripMenuItem list = Sub(byItself, "Scenes that take turns", delegate { });
+            list.DropDown.Closing += delegate(object sender, ToolStripDropDownClosingEventArgs e)
+            {
+                if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked) e.Cancel = true;
+            };
+            turns = new ToolStripMenuItem[now.SceneIds.Count];
+            for (int i = 0; i < turns.Length; i++)
+            {
+                string id = now.SceneIds[i];
+                ToolStripMenuItem item = null;
+                item = Sub(list, now.SceneNames[i], delegate
+                {
+                    if (SceneTurnChanged != null) SceneTurnChanged(id, !item.Checked);
+                    SetTurns(state());
+                });
+                item.Tag = id;
+                turns[i] = item;
+            }
         }
 
         private static ToolStripMenuItem Sub(ToolStripMenuItem parent, string text, Action click)

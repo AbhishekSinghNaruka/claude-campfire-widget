@@ -20,7 +20,7 @@ namespace Campfire.Tests
                 Check.Equal("Scene", scene.Text, "third line");
                 Check.Equal("A,B,,Next scene,,Change by itself", Texts(scene), "submenu");
                 var byItself = (Forms.ToolStripMenuItem)scene.DropDownItems[5];
-                Check.Equal("Off,Every hour,Every 6 hours,Every day,Every week,Other...", Texts(byItself), "intervals");
+                Check.Equal("Off,Every hour,Every 6 hours,Every day,Every week,Other...,,Scenes that take turns", Texts(byItself), "intervals");
                 Check.Equal("B", Dotted(scene), "dot at the one on show");
                 Check.Equal("Off", Dotted(byItself), "off");
 

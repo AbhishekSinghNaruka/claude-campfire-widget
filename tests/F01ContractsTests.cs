@@ -65,7 +65,8 @@ namespace Campfire.Tests
         {
             ShapeIs(typeof(Settings), "Places", typeof(Dictionary<string, Point>), "Animation", typeof(bool),
                 "AlwaysOnTop", typeof(bool), "CheckStartsWindow", typeof(bool?),
-                "Scene", typeof(string), "SceneHours", typeof(int), "SceneChangedUtc", typeof(DateTime?));
+                "Scene", typeof(string), "SceneHours", typeof(int), "SceneChangedUtc", typeof(DateTime?),
+                "ScenesLeftOut", typeof(List<string>));
         }
 
         // ---- Defaults: a forgotten value shows as an error, never as a live number
