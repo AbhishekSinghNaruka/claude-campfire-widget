@@ -74,5 +74,6 @@ namespace Campfire
         public string Scene;                       // its id; null: the first
         public int SceneHours;                     // between changes, 1 to 720; 0: off
         public DateTime? SceneChangedUtc;          // when the time to the next change began
+        public List<string> ScenesLeftOut = new List<string>();   // ids that don't take turns
     }
 }

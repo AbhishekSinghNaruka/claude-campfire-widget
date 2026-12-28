@@ -401,7 +401,7 @@ namespace Campfire.Tests
                     Check.True(f.Name == "Places" || f.Name == "CheckStartsWindow"
                         || !object.Equals(f.GetValue(OddSettings()), f.GetValue(new Settings())),
                         "OddSettings does not change " + f.Name);
-                Check.Equal(7, typeof(Settings).GetFields().Length, "number of settings (update this test)");
+                Check.Equal(8, typeof(Settings).GetFields().Length, "number of settings (update this test)");
             });
         }
 
@@ -893,6 +893,8 @@ namespace Campfire.Tests
             s.Scene = "a scene";
             s.SceneHours = 6;
             s.SceneChangedUtc = new DateTime(2027, 3, 9, 8, 7, 6, DateTimeKind.Utc);
+            s.ScenesLeftOut.Add("a scene");
+            s.ScenesLeftOut.Add("another");
             s.Places["0,0,1920,1080"] = new Point(-1234.5625, 0.1 + 0.2);
             s.Places["two screens; \"b\" \\ \u00e9"] = new Point(99999.5, -7);
             return s;

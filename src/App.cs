@@ -252,6 +252,7 @@ namespace Campfire
             menu.NextSceneRequested += NextScene;
             menu.SceneHoursChanged += SetSceneHours;
             menu.OtherIntervalRequested += AskSceneHours;
+            menu.SceneTurnChanged += SetSceneTurn;
             otherInterval = new SceneInterval(SetSceneHours);
             sceneTimer = new DispatcherTimer();
             sceneTimer.Tick += delegate { LookAtScene(); };
@@ -352,7 +353,8 @@ namespace Campfire
                 AlwaysOnTop = settings.AlwaysOnTop,
                 StartWithWindows = startup.IsOn,
                 Scene = SceneTimer.Shown(settings, Scenes.Ids),
-                SceneHours = settings.SceneHours
+                SceneHours = settings.SceneHours,
+                ScenesLeftOut = settings.ScenesLeftOut
             };
         }
 
@@ -408,9 +410,21 @@ namespace Campfire
             ShowScene();
         }
 
+        // Nothing to do, and the time is not restarted, when no other scene takes turns.
         private void NextScene()
         {
-            ChooseScene(SceneTimer.After(settings, Scenes.Ids));
+            string next = SceneTimer.After(settings, Scenes.Ids);
+            if (next != SceneTimer.Shown(settings, Scenes.Ids)) ChooseScene(next);
+        }
+
+        // Saved at once. The time goes on counting, so only the wait for the next change is set again.
+        private void SetSceneTurn(string id, bool takesTurns)
+        {
+            if (disposed) return;
+            SceneTimer.SetTurn(settings, Scenes.Ids, id, takesTurns);
+            var leftOut = settings.ScenesLeftOut;
+            Change(delegate(Settings s) { s.ScenesLeftOut = new List<string>(leftOut); });
+            ShowScene();
         }
 
         private void SetSceneHours(int hours)

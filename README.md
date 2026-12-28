@@ -62,6 +62,7 @@ Drag the campfire to move it. Click it to check now. Right-click the campfire or
 |---|---|
 | Check now | Asks for new numbers, at most once a minute |
 | Animation | Turns the movement on or off |
+| Scene | Picks the picture around the numbers. **Next scene** goes to the next one. **Change by itself** swaps it every so often; **Scenes that take turns** under it chooses which ones (the list stays open while you tick) |
 | Always on top | Keeps the campfire above other windows |
 | Start with Windows | Opens the widget when you sign in to Windows |
 | Reset position | Puts the campfire back at the top right of the main screen |

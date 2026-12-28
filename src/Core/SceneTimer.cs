@@ -16,10 +16,41 @@ namespace Campfire
             return ids[Math.Max(0, ids.IndexOf(settings.Scene))];
         }
 
-        // The scene after the one on show, in the menu's order, then the first again.
+        // The scenes that take turns, in the menu's order: all but those left out, or all when that would be none.
+        public static IList<string> TakingTurns(IList<string> leftOut, IList<string> ids)
+        {
+            var turns = new List<string>();
+            foreach (string id in ids)
+                if (leftOut == null || !leftOut.Contains(id)) turns.Add(id);
+            return turns.Count > 0 ? turns : new List<string>(ids);
+        }
+
+        // The next scene that takes turns after the one on show, in the menu's order, then round.
+        // The one on show when no other takes turns.
         public static string After(Settings settings, IList<string> ids)
         {
-            return ids[(ids.IndexOf(Shown(settings, ids)) + 1) % ids.Count];
+            IList<string> turns = TakingTurns(settings.ScenesLeftOut, ids);
+            string shown = Shown(settings, ids);
+            int at = ids.IndexOf(shown);
+            for (int step = 1; step < ids.Count; step++)
+            {
+                string id = ids[(at + step) % ids.Count];
+                if (turns.Contains(id)) return id;
+            }
+            return shown;
+        }
+
+        // Ticks or unticks a scene. The last ticked one stays ticked. The time is left as it is.
+        public static void SetTurn(Settings settings, IList<string> ids, string id, bool takesTurns)
+        {
+            IList<string> turns = TakingTurns(settings.ScenesLeftOut, ids);
+            if (!ids.Contains(id) || (!takesTurns && turns.Count == 1 && turns[0] == id)) return;
+            var leftOut = new List<string>();
+            foreach (string other in settings.ScenesLeftOut ?? new List<string>())
+                if (!ids.Contains(other)) leftOut.Add(other);      // perhaps a scene of another version
+            foreach (string known in ids)
+                if (!(known == id ? takesTurns : turns.Contains(known))) leftOut.Add(known);
+            settings.ScenesLeftOut = leftOut;
         }
 
         // Moves on by one, never by several, when the time has passed. True when the settings changed.
@@ -61,7 +92,7 @@ namespace Campfire
 
         private static bool Cycles(Settings settings, IList<string> ids)
         {
-            return settings.SceneHours > 0 && ids.Count > 1;
+            return settings.SceneHours > 0 && After(settings, ids) != Shown(settings, ids);
         }
     }
 }
