@@ -23,7 +23,7 @@ namespace Campfire.Tests
                 Check.True(scene is PlanetScene, "the planet scene");
                 Check.Equal("planet", scene.Id, "id");
                 Check.Equal("Tiny planet", scene.Name, "name");
-                Check.Equal(Scenes.Ids.IndexOf("rocket") + 1, Scenes.Ids.IndexOf("planet"), "after Rocket");
+                Check.Equal(Scenes.Ids.IndexOf("dinos") + 1, Scenes.Ids.IndexOf("planet"), "after Dinosaur family");
                 Check.Equal(Enum.GetValues(typeof(PlanetPart)).Length, scene.Parts.Count, "one name for each part");
             });
         }

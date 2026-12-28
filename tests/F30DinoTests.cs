@@ -210,8 +210,9 @@ namespace Campfire.Tests
                     for (int night = 0; night < 2; night++)
                         for (int s = 0; s < 5; s++)
                         {
-                            ScreenModel model = s < 4 ? Week(Five[s], new[] { 6, 4, 2, 1 }[s], night == 1)
-                                : new ScreenModel { State = ScreenState.SignIn, IsNight = night == 1 };
+                            ScreenModel model = s < 4 ? Pictures.Numbers(Five[s], new[] { 86, 57, 28, 14 }[s], 3, 4)
+                                : new ScreenModel { State = ScreenState.SignIn };
+                            model.IsNight = night == 1;
                             view.Show(model);
                             Pictures.Shot shot = Pictures.Render(view, 4);
                             dc.DrawImage(BitmapSource.Create(shot.Width, shot.Height, 96, 96, PixelFormats.Pbgra32,
