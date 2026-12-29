@@ -13,6 +13,7 @@ namespace Campfire
         private const string FiveHourName = "5-hour";
         private const string WeekName = "Weekly";
         private const string ResetDueText = "Reset due, checking";
+        private const string CantUpdateText = "Can't update yet";
         private const int LowLeft = 25;
 
         private static readonly TimeSpan FiveHourWindow = TimeSpan.FromHours(5);
@@ -26,11 +27,23 @@ namespace Campfire
         private static readonly TimeSpan NightEnds = TimeSpan.FromHours(6);
 
         public static ScreenModel Build(CheckResult last, Reading lastGood, ForecastMemory five, ForecastMemory week,
-            DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
+            DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture,
+            DateTime? checkEndedUtc = null, DateTime? nextCheckUtc = null)
         {
-            ScreenModel model = Situation(last, lastGood, five, week, nowUtc, zone, culture);
+            ScreenModel model = Situation(last, lastGood, five, week, checkEndedUtc, nowUtc, zone, culture);
+            // Only after a failed check, and only for a time still to come.
+            if (IsFailed(last) && nextCheckUtc > nowUtc)
+                model.HoverText += "\nNext try at "
+                    + DayAndTime(nextCheckUtc.Value, nextCheckUtc.Value, nowUtc, zone, culture);
             model.IsNight = IsNight(nowUtc, zone);
             return model;
+        }
+
+        // The check gave no numbers. Why can't be told: offline and "too many requests" look the same.
+        private static bool IsFailed(CheckResult last)
+        {
+            return last != null && (last.Outcome == CheckOutcome.NoLimits || last.Outcome == CheckOutcome.Failed
+                || last.Outcome == CheckOutcome.TimedOut);
         }
 
         private static bool IsNight(DateTime nowUtc, TimeZoneInfo zone)
@@ -40,7 +53,7 @@ namespace Campfire
         }
 
         private static ScreenModel Situation(CheckResult last, Reading lastGood, ForecastMemory five,
-            ForecastMemory week, DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
+            ForecastMemory week, DateTime? checkEndedUtc, DateTime nowUtc, TimeZoneInfo zone, CultureInfo culture)
         {
             Reading reading = lastGood;
             if (reading == null && last != null && last.Outcome == CheckOutcome.Ok) reading = last.Reading;
@@ -68,9 +81,7 @@ namespace Campfire
             if (reading == null)
             {
                 if (last == null) return NoNumbers(ScreenState.Error, "Checking", "Checking your usage");
-                if (last.Outcome == CheckOutcome.NoLimits)
-                    return NoNumbers(ScreenState.Error, "No internet", "No internet. The widget will try again");
-                return NoNumbers(ScreenState.Error, "Can't update", "Can't update. The widget will try again");
+                return NoNumbers(ScreenState.Error, CantUpdateText, CantUpdateText);
             }
 
             ScreenModel model = Numbers(reading, nowUtc);
@@ -79,16 +90,19 @@ namespace Campfire
             model.State = old ? ScreenState.Faded : ScreenState.Live;
             model.PlateText = old ? "From " + taken : null;
 
+            string dueText = ResetDueText;
             if (IsDue(reading.FiveHour, nowUtc) || IsDue(reading.Weekly, nowUtc))
             {
+                // "Checking" stops being true once a check has ended after the reset and failed.
+                bool stuck = IsFailed(last) && checkEndedUtc != null
+                    && (IsDue(reading.FiveHour, checkEndedUtc.Value) || IsDue(reading.Weekly, checkEndedUtc.Value));
+                if (stuck) dueText = CantUpdateText;
                 model.State = ScreenState.Faded;
-                model.PlateText = ResetDueText;
-                model.Message = ResetDueText;
+                model.PlateText = dueText;
+                model.Message = stuck ? CantUpdateText + ". These numbers are from " + taken : ResetDueText;
             }
-            else if (last != null && last.Outcome == CheckOutcome.NoLimits)
-                model.Message = "No internet. These numbers are from " + taken;
-            else if (last != null && (last.Outcome == CheckOutcome.Failed || last.Outcome == CheckOutcome.TimedOut))
-                model.Message = "Can't update. These numbers are from " + taken;
+            else if (IsFailed(last))
+                model.Message = CantUpdateText + ". These numbers are from " + taken;
             else if (old)
                 model.Message = "These numbers are from " + taken;
             else
@@ -97,7 +111,7 @@ namespace Campfire
             if (model.State == ScreenState.Live)
                 model.HoverText = LiveHover(model.Message, taken, last, reading, nowUtc, zone, culture);
             else
-                model.HoverText = Hover(model.Message, taken, reading, nowUtc, zone, culture);
+                model.HoverText = Hover(model.Message, taken, dueText, reading, nowUtc, zone, culture);
             return model;
         }
 
@@ -237,33 +251,33 @@ namespace Campfire
                 lines.Add(FiveHourName + " reset " + ResetTime(reading.FiveHour, nowUtc, zone, culture));
             if (reading.Weekly.ResetsAtUtc != null)
                 lines.Add(WeekName + " reset " + ResetTime(reading.Weekly, nowUtc, zone, culture));
-            AddModelLines(lines, reading, nowUtc, zone, culture);
+            AddModelLines(lines, ResetDueText, reading, nowUtc, zone, culture);
             if (!problem) lines.Add("Last good check " + taken);
             return string.Join("\n", lines);
         }
 
-        private static string Hover(string message, string taken, Reading reading, DateTime nowUtc,
+        private static string Hover(string message, string taken, string dueText, Reading reading, DateTime nowUtc,
             TimeZoneInfo zone, CultureInfo culture)
         {
             var lines = new List<string>();
             lines.Add(message);
             lines.Add(NoWindow(reading.FiveHour)
                 ? FiveHourName + ": 100% left. Starts with your next message"
-                : LimitLine(FiveHourName, reading.FiveHour, nowUtc, zone, culture));
-            lines.Add(LimitLine(WeekName, reading.Weekly, nowUtc, zone, culture));
-            AddModelLines(lines, reading, nowUtc, zone, culture);
+                : LimitLine(FiveHourName, reading.FiveHour, dueText, nowUtc, zone, culture));
+            lines.Add(LimitLine(WeekName, reading.Weekly, dueText, nowUtc, zone, culture));
+            AddModelLines(lines, dueText, reading, nowUtc, zone, culture);
             lines.Add("Last good check " + taken);
             return string.Join("\n", lines);
         }
 
-        private static void AddModelLines(List<string> lines, Reading reading, DateTime nowUtc, TimeZoneInfo zone,
+        private static void AddModelLines(List<string> lines, string dueText, Reading reading, DateTime nowUtc, TimeZoneInfo zone,
             CultureInfo culture)
         {
             if (reading.ModelWeekly == null) return;
             foreach (Limit model in reading.ModelWeekly)
             {
                 if (model == null || string.IsNullOrWhiteSpace(model.Name)) continue;
-                lines.Add(LimitLine(model.Name, model, nowUtc, zone, culture));
+                lines.Add(LimitLine(model.Name, model, dueText, nowUtc, zone, culture));
             }
         }
 
@@ -273,10 +287,10 @@ namespace Campfire
             return limit == null || (limit.ResetsAtUtc == null && limit.UsedPercent == 0);
         }
 
-        private static string LimitLine(string name, Limit limit, DateTime nowUtc, TimeZoneInfo zone,
+        private static string LimitLine(string name, Limit limit, string dueText, DateTime nowUtc, TimeZoneInfo zone,
             CultureInfo culture)
         {
-            if (IsDue(limit, nowUtc)) return name + ": " + ResetDueText;
+            if (IsDue(limit, nowUtc)) return name + ": " + dueText;
 
             string line = name + ": " + LookRules.Left(limit.UsedPercent) + "% left";
             if (limit.ResetsAtUtc == null) return line;

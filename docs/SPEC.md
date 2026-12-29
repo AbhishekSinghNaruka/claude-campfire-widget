@@ -69,11 +69,11 @@ The mascot is a small blocky orange character drawn for this widget and inspired
 
 ### The bottom line
 
-While all is well, the hover text has only the three lines above, and messages 2, 3, 4 and 6 are worked out but not shown (owner, 24 Dec 2026). A problem (1), "Reset due, checking" and the sign-in reminder (5) show as a first line. When the numbers on the campfire are faded, the hover text still gives the percentages.
+While all is well, the hover text has only the three lines above, and messages 2, 3, 4 and 6 are worked out but not shown (owner, 24 Dec 2026). A problem (1), "Reset due, checking" and the sign-in reminder (5) show as a first line. After a failed check the last line is "Next try at 5:03 PM", if a check is planned (not while paused). When the numbers on the campfire are faded, the hover text still gives the percentages.
 
 Only one message applies at a time. The first that applies wins:
 
-1. Can't update: "No internet. These numbers are from 4:51 PM"
+1. Can't update: "Can't update yet. These numbers are from 4:51 PM". With no numbers yet: "Can't update yet"
 2. Limit reached: "5-hour limit reached. Weekly still has 55% left"
 3. Forecast to run out before the reset: "Weekly may run out Fri, about 1 AM"
 4. At 25% left or less: "5-hour has 18% left"
@@ -98,6 +98,8 @@ If the sign-in has ended, the object goes still and a small **Sign in** button a
 | Limit reached | Mascot exhausted, 0%, and that limit's reset time turns bright |
 | Last good check over 20 minutes old | Object fades and shows the time of the numbers |
 | A reset time passes before a new check | "Reset due, checking". It never assumes 0% |
+| A check ends after the reset time and fails | "Can't update yet". It still never assumes 0% |
+| A check fails: offline, "too many requests" or anything else | "Can't update yet". It never claims "No internet", because it can't tell |
 | Claude Code missing or too old | One sentence saying so, and what to do |
 | The report has changed format | "Claude Code's report changed. The widget needs an update." No guessed numbers |
 
@@ -138,7 +140,7 @@ If the sign-in has ended, the object goes still and a small **Sign in** button a
 | On battery | Every 15 minutes |
 | Just after a reset, waking or unlocking | Straight away |
 | Locked or asleep | Never |
-| After a failure | Wait longer each time, up to 1 hour |
+| After a failure | Wait longer each time, up to 15 minutes, plugged in or on battery |
 
 Claude Code reuses a reading for 60 seconds, so checking more often than once a minute gains nothing.
 
@@ -165,11 +167,11 @@ Run on 22 December 2026 with Claude Code 2.1.355, after you signed in to the wid
 | 1. The report has both limits, with percentages and reset times | **Pass** |
 | 2. The numbers are within 1 point of Claude's own meter | **Pass.** Compared twice: within 1 point both times. Same reset times |
 | 3a. Repeated checks don't raise your usage | **Pass.** 196 checks in one minute, no change to a tenth of a percent, 0 tokens |
-| 3b. A check doesn't start a 5-hour window | **Not tested yet.** A window was already running. Check it after a reset, before you use Claude |
+| 3b. A check doesn't start a 5-hour window | **Pass.** The widget settled it by itself on 25 December 2026: a check while no window was running did not start one |
 | 4. It works with optional traffic off and a separate profile | **Pass, with a change.** The four separate settings work. The all-in-one setting hides the limits |
 | 5. It connects only to Anthropic | **Pass with the four settings.** Only `api.anthropic.com` was contacted |
 
-**If 3b fails**, the widget must not check while no window is running. It would show 100% left until you next use Claude.
+**If 3b had failed**, the widget would have had to stop checking while no window is running. It would have shown 100% left until the next use of Claude. The code for that case stays, in case Claude Code changes.
 
 ## 9. Known costs
 
@@ -196,7 +198,7 @@ Only the parts of their code that fetch usage and contact other services were re
 - Every situation in section 4 has been shown on screen using sample data.
 - Over a full day of use, a connection log shows none from the widget.
 - It survives sleep, a restart, unplugging the monitor, Win + D and no internet.
-- The widget itself stays under 60 MB of memory and close to 0% processor when its animation is paused.
+- The widget itself stays under 75 MB of memory and close to 0% processor when its animation is paused.
 - You can remove it completely using one short list of steps.
 
 ## 12. Build order
@@ -248,7 +250,7 @@ claude.exe -p /usage --output-format stream-json --verbose --safe-mode --strict-
 ```
 
 - `percent` is what is **used**. The widget shows 100 minus that, never below 0.
-- With no internet, `limits` is `null` while the exit code is still 0 and `is_error` is still false.
+- With no internet, `limits` is `null` while the exit code is still 0 and `is_error` is still false. `rate_limits` or `limits` is also `null` when Anthropic's server answers "too many requests" (seen 28 December 2026), so the two can't be told apart.
 - With the all-in-one privacy setting and no saved reading, `rate_limits` itself is `null`.
 - **Not seen yet:** the report when no 5-hour window is running. Accept a missing `session` entry or an empty `resets_at`, and save a real sample when it happens.
 - Match limits by `kind`, and ignore kinds and fields you don't know.

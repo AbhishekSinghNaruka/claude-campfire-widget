@@ -52,6 +52,9 @@ namespace Campfire.FakeClaude
             kind = first == "auth" ? "signin" : first == "child" || first == "other" || first == "widget" ? first : "check";
             string id = kind + "-" + Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture);
 
+            // Windows can give a later copy the same number, so its files need a name of their own.
+            string unique = "-" + Guid.NewGuid().ToString("N") + ".txt";
+
             // Windows deletes this file when the process ends, however it ends.
             using (new FileStream(Path.Combine(folder, "alive-" + id), FileMode.Create, FileAccess.Write,
                 FileShare.ReadWrite | FileShare.Delete, 16, FileOptions.DeleteOnClose))
@@ -62,7 +65,7 @@ namespace Campfire.FakeClaude
 
                 Dictionary<string, string> plan = ReadPlan();
                 string child = plan.ContainsKey("child") ? StartChild(plan["child"] == "quiet") : "";
-                WriteWhole("run-" + id + ".txt", Describe(args) + "child=" + child + "\n");
+                WriteWhole("run-" + id + unique, Describe(args) + "child=" + child + "\n");
 
                 Stream error = Console.OpenStandardError();
                 byte[] noise = Encoding.ASCII.GetBytes(Secret + "\n");
@@ -75,7 +78,7 @@ namespace Campfire.FakeClaude
                 if (plan.ContainsKey("out")) Send(output, File.ReadAllBytes(plan["out"]));
 
                 Hold(Number(plan, "hold"));
-                WriteWhole("finished-" + id + ".txt", DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture));
+                WriteWhole("finished-" + id + unique, DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture));
                 return Number(plan, "exit");
             }
         }

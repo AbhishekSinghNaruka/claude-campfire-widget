@@ -51,7 +51,7 @@ namespace Campfire.Tests
 
         private static readonly string[] OneLine =
         {
-            "Claude Code too old", "Report changed", "Checking", "No internet", "Can't update",
+            "Claude Code too old", "Report changed", "Checking", "No internet", "Can't update", "Can't update yet",
             "Reset due, checking", "From 4:51 PM"
         };
 

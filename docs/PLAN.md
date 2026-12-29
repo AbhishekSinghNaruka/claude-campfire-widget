@@ -28,7 +28,7 @@ Tell the orchestrator if any of these is wrong. They are easy to change.
 
 ## 3. Features
 
-There are 22 features in steps 2 to 6. F22 was added on 24 December 2026 and is built in step 3. Step 1 is the repository itself.
+There are 23 features in steps 2 to 6. F22 was added on 24 December 2026 and is built in step 3. F23 (less memory) was added on 26 December 2026 and is built in step 6. Step 1 is the repository itself.
 
 Rules for all of them:
 
@@ -114,7 +114,7 @@ Rules for all of them:
 | Spec | §6: how often; §5: click; §8: the rule if 3b fails | §4 situations, §8 test 3b, §6 |
 | Owns | `src/Core/CheckTiming.cs` | `src/LiveNumbers.cs`; takes over `src/App.cs` |
 | Needs | F01 | F05, F08 to F12 |
-| Tests | 5 and 15 minutes; after reset, wake and unlock; never while locked; waits grow to 1 hour; one click a minute; "no window, no check" switch | Whole flows with the stand-in program: normal, low, out, reset, no internet, sign-in ended and back again |
+| Tests | 5 and 15 minutes; after reset, wake and unlock; never while locked; waits grow to 15 minutes; one click a minute; "no window, no check" switch | Whole flows with the stand-in program: normal, low, out, reset, no internet, sign-in ended and back again |
 | Done | No screen, clock or battery is needed to test it | Shows the same numbers as Claude's meter, and test 3b has a logged answer |
 
 ### Step 5: living on Windows
@@ -157,7 +157,7 @@ The owner approved building F18 and F19 on 24 December 2026. No agent runs the f
 | Owns | `tools/watch-day.ps1` | `README.md`, `THIRD_PARTY_NOTICES.md` |
 | Needs | F01 to F19 | F01 to F20 |
 | Tests | A trial run catches a test program that does connect | Follow the removal steps, then check that nothing is left |
-| Done | One full day: no connections from the widget, under 60 MB | Someone new could follow it |
+| Done | One full day: no connections from the widget, under 75 MB | Someone new could follow it |
 
 ## 4. Order
 
@@ -328,7 +328,7 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | C. A limit running low | 25% left of either limit: amber number and worried face. A low 5-hour limit also makes the fire small, a low week leaves few logs. 10% left: red | F03 to F07, F14 |
 | D. A limit running out | 0%: smoke and embers, sleeping mascot, bright reset time. If the week runs out there are no logs either | F03, F05, F06, F07, F14 |
 | E. A reset | Reset time passes → "Reset due, checking" → a check straight away → new numbers. A fall of 5 points earlier than expected restarts the forecast | F02, F04, F05, F11, F12, F13 |
-| F. No internet | Report comes back with no limits → old numbers stay, with their time → after 20 minutes it fades → waits grow up to 1 hour → recovers by itself | F02, F05, F08, F10, F11, F12, F13 |
+| F. No answer (offline or too many requests) | Report comes back with no limits → old numbers stay, with their time → after 20 minutes it fades → waits grow up to 15 minutes (F34) → recovers by itself | F02, F05, F08, F10, F11, F12, F13 |
 | G. The sign-in ending | 3 days before: "Sign in again by Thursday" → ended: still picture and **Sign in** button → as flow A | F02, F05, F07, F08, F11, F13 |
 | H. Moving, or unplugging the monitor | Drag → place saved for this set of screens → monitor unplugged → moves to the laptop screen → plugged in → goes back | F08, F10, F15 |
 | I. Quitting or removing | Quit stops the widget and only its own Claude Code process. Removing: turn off start with Windows, quit, remove the firewall rule, delete the program, its folder and `.claude-campfire` | F11, F17, F18, F19, F21 |
@@ -387,12 +387,13 @@ Each is tested from start to finish by the orchestrator once its last feature is
 | 2. Rules without a screen: F01 to F05 | Accepted by the owner on 24 December 2026, into `main` through a pull request |
 | 3. Campfire with sample numbers: F06 to F09, F22 | Accepted by the owner on 24 December 2026, into `main` through a pull request. The owner did not report on each try, so still to confirm by eye: Win + D, two screens, scaling, Explorer restart, the menu closing on a click elsewhere |
 | 4. Real numbers: F10 to F13 | In `main` since 24 Dec 2026, pull request 3 |
-| 5. Living on Windows: F14 to F19 | All built, reviewed and merged. Waiting for the last checks and the owner's yes. The owner approved building F18 and F19 on 24 Dec 2026; the owner runs the firewall scripts and turns on Start with Windows personally |
-| 6. Full day and README: F20, F21 | Waiting |
+| 5. Living on Windows: F14 to F19 | Accepted by the owner on 25 December 2026, into `main` through pull request 4. The owner added the firewall rule and turned on Start with Windows |
+| 6. Full day and README: F20, F21 | Built, reviewed, merged; 625 tests pass. Full-day watch, 25 December 2026, 12.7 hours: 0 connections (pass), memory up to 60.4 MB (fail, limit 60). F23 fixed two causes and is merged, 626 tests pass: Windows' memory pools kept unused room, and opening the menu loaded typing services. In a hard test (600 checks, menu opened 10 to 30 times) 60.8 MB became 57.6. The watch runs again with the new version, in `build\watch-day-2` On 26 December at 18:13 it jumped to 67.9 MB, when the owner changed the display from "second screen only" to "extend" and Windows loaded both graphics drivers into the widget; a fresh copy then starts at 63.8 MB. Fail again. F33 looked for a way out and found none: an empty WPF window already needs 62 MB with both drivers loaded. The owner raised the limit from 60 to 75 MB on 28 December 2026. That day the server answered "too many requests" and the widget stayed on "Reset due, checking" for up to an hour; F34 fixed the texts and the waits, merged. The watch ran again with the version that also has step 7, on 28 and 29 December 2026: 8.0 hours in two parts, 0 connections (pass), memory up to 70.1 MB (pass, limit 75). Mostly at rest overnight. Not seen yet: a sleep of the laptop, and the removal steps done for real. Waiting for the owner's yes to `main` |
+| 7. Choose or cycle scenes: F24 to F32 | Approved by the owner on 26 December 2026, section 11. Building on `step-7-scenes`, which starts from step 6. It goes into `main` after step 6. F24 is being built |
 
 ## 10. Agent workflow
 
-The owner's limits, set on 23 December 2026: up to 10 agents at once across all roles, and work stops at 90% of either usage limit. These replace the earlier limits of two agents and 80%.
+The owner's limits, set on 23 December 2026: up to 10 agents at once across all roles, and work stops at 90% of either usage limit. These replace the earlier limits of two agents and 80%. Only until the weekly reset on 28 December 2026, the owner raised the weekly stop, first to 96% and on 26 December to 100%; the 5-hour stop stays at 90%.
 
 ### Who does what
 
@@ -423,3 +424,53 @@ Splitting code from tests lets two developers work on one feature without sharin
 - Usage is checked before every group of agents. From 80%, only one team runs at a time, so that running agents don't carry usage past 90%. At 90%, nothing new starts, the current review is finished, and the state is saved here.
 - Only one agent at a time may open the widget on the screen.
 - The whole plan is 111 agent runs before any fixes: 21 leads, 42 developers and 48 reviewers. Nobody knows yet what one team costs, so usage is recorded before and after F01 and reported to the owner.
+
+## 11. Choose or cycle scenes (step 7)
+
+**Approved by the owner on 26 December 2026.** The menu's ease of use is to be looked at again (IDEAS.md, R4). It is built on its own branch while step 6 is still being tested, and goes into `main` after step 6. Asked for on 26 December 2026. A scene is one animated picture around the numbers; today there is one, the forest campfire. Which others go in is picked in a separate thread, so this works with any list.
+
+### What the owner sees
+
+The right-click menu gets one new line, **Scene**, with a submenu:
+
+- one line for each scene, with a dot at the one showing now; choosing one shows it at once
+- **Next scene**
+- **Change by itself:** Off (the start value), every hour, every 6 hours, every day, every week, or **Other**, a small window for a whole number of hours (1 to 720) or days (1 to 30)
+
+### Rules
+
+1. **Every scene tells the same story.** It shows the four moods, the weekly amount in 0 to 7 steps, day and night, faded and signed out. The numbers, their colours, the hover text and the ring never change with the scene.
+2. Cycling goes through all scenes in the menu's order, then starts again.
+3. The time is counted by the clock, also while the laptop sleeps or is off. If the time passed meanwhile, the scene moves on by one, never by several.
+4. Choosing a scene by hand starts the time again. Cycling stays on.
+5. If the clock was set back, the time starts again from now.
+6. Animation off still means no motion. The scene can still change, as a still picture.
+7. Only the scene on show is kept in memory. The limits stay: under 75 MB, at most 2% of one core while moving.
+8. The settings file gets three more values: the scene, the hours between changes, and the time of the last change. An unknown scene name falls back to the forest campfire. No usage numbers, no internet.
+
+### Features
+
+| # | Feature | Files | Needs |
+|---|---|---|---|
+| F24 | Scene list: the forest campfire becomes the first scene behind one shared contract, looking exactly as now | `src/Core/Contracts.cs`, `src/Ui/Scenes.cs`, `CampfireView.cs`, `CampfireMotion.cs` | F23 merged |
+| F25 | When to change: rules 2 to 5 without a screen, and the stored values | `src/Core/SceneTimer.cs`, `Store.cs` | F24 |
+| F26 | Menu, the Other window, joined up in the app | `src/Ui/WidgetMenu.cs`, `src/Ui/SceneInterval.cs`, `src/App.cs` | F24, F25 |
+| F27 on | One feature for each picked scene | one new file each | F24, the owner's picks |
+
+Done means: the forest campfire's pictures are the same as before, every scene passes the same picture tests in every situation, cycling is tested with a made-up clock, and a watch of at least 8 hours with cycling every hour stays under 60 MB.
+
+### Picked scenes (26 December 2026)
+
+The designs are in `docs/animations/animations.html` on the local branch `animation-looks` (7dddd3d), not merged yet. In the menu's order:
+
+| # | Scene (number on the demo page) | Notes |
+|---|---|---|
+| F24 | Forest campfire (1) | Already built, stays first |
+| F27 | Hot cocoa (5) | |
+| F28 | Snowman (6) | |
+| F29 | Rocket (7) | |
+| F30 | Dinosaur family (16) | All seven babies are always drawn: the awake ones show the week left, the others nap. The napping still needs the owner's yes. It has about twice the moving parts of the campfire, so measure memory and processor first |
+| F31 | Tiny planet (19) | |
+| F32 | Handheld game (23) | It fills the widget like a box, which section 4 of the spec rules out. The owner picked it knowing this, so the spec gets this one exception |
+
+Before building: draw the faded and signed-out states of the new scenes (missing in the designs), remove the drawing code of the rejected scenes, and update the spec.
