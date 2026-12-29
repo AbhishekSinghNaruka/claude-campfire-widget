@@ -16,6 +16,8 @@ namespace Campfire.Tests
     /// </summary>
     public static class F07Cost
     {
+        private static readonly CampfireScene Fire = new CampfireScene();
+
         private const double MostMilliseconds = 20;    // a second: 2% of one core
         private const double MostMegabytes = 60;
         private static readonly Point Away = new Point(-30000, -30000);
@@ -112,7 +114,7 @@ namespace Campfire.Tests
         private static int FramesBetween(Stage stage, double from, double to)
         {
             int frames = 0;
-            for (double t = CampfireMotion.NextFrame(stage, from); t <= to; t = CampfireMotion.NextFrame(stage, t)) frames++;
+            for (double t = Fire.NextFrame(stage, from); t <= to; t = Fire.NextFrame(stage, t)) frames++;
             return frames;
         }
 

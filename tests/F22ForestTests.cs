@@ -386,7 +386,7 @@ namespace Campfire.Tests
                         view.Show(model);
                         for (int i = 0; i < parts.Length; i++)
                         {
-                            string what = stage + ", night " + night + ", " + parts[i].Name;
+                            string what = stage + ", night " + night + ", " + (PartName)parts[i].Index;
                             Check.True(object.ReferenceEquals(parts[i], view.Parts[i]), what + " is the same object");
                             Pictures.IsMatrix(matrix[i], parts[i].Matrix, what);
                             Pictures.Near(0.3 + i * 0.02, parts[i].Opacity, 1e-9, what + " opacity");

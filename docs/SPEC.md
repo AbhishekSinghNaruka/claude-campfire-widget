@@ -63,6 +63,16 @@ If the week runs out first, there are no logs, the fire goes out and the mascot 
 - It can be turned off, and it is off if Windows animations are off.
 - Target: under 2% of one processor core while moving. A look that can't meet this gets simpler motion.
 
+### Scenes
+
+The forest campfire described above is the first of seven scenes (chosen by the owner, 26 December 2026). The others are hot cocoa, a snowman, a rocket, a dinosaur family, a tiny planet and a handheld game.
+
+- **Every scene tells the same story:** the four moods, the 5-hour limit in one object, the week in seven objects or steps, day and night, faded and signed out. The numbers, their colours, the hover text and the taskbar ring are the same in all of them.
+- **Dinosaur family:** all seven babies are always there. The awake ones show the week left and the others nap (owner, 28 December 2026).
+- **Handheld game:** its console fills the widget, the one exception to "no box around it".
+- **Menu:** under **Scene**, pick one, go to the next one, or let it change by itself every hour, 6 hours, day, week or another time. **Scenes that take turns** has a tick for each scene, and only ticked ones take turns. At least one stays ticked.
+- Only the scene on show is kept in memory, and each stays within the limits for memory and processor.
+
 ### Using the mascot
 
 The mascot is a small blocky orange character drawn for this widget and inspired by Claude Code's mascot. That is fine for a widget only you use. Sharing the widget with others would need Anthropic's permission or a different character.
@@ -110,7 +120,7 @@ If the sign-in has ended, the object goes still and a small **Sign in** button a
 - Normal windows cover it. It must stay visible when you press Win + D.
 - It never takes keyboard focus and doesn't appear in Alt + Tab.
 - Clicking it checks now, at most once a minute.
-- Right-clicking the widget or the ring opens the menu: Check now, Animation on or off, Always on top, Start with Windows, Reset position, Sign in, Quit.
+- Right-clicking the widget or the ring opens the menu: Check now, Scene, Animation on or off, Always on top, Start with Windows, Reset position, Sign in, Quit.
 
 ## 6. How it gets the numbers
 

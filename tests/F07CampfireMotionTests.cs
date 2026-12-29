@@ -24,6 +24,7 @@ namespace Campfire.Tests
         private const double Early = 0.010;           // a running motion may show a frame this long before its time
         private const double Far = 100000;            // seconds, a little over a day
 
+        private static readonly CampfireScene Fire = new CampfireScene();
         private static readonly PartName[] AllParts = (PartName[])Enum.GetValues(typeof(PartName));
 
         // ---- Values worked out by hand
@@ -37,8 +38,8 @@ namespace Campfire.Tests
             {
                 Near(ease[i], Eased(at[i], Curve.Ease), "this test's own ease at " + Text(at[i]));
                 Near(inOut[i], Eased(at[i], Curve.InOut), "this test's own in-out at " + Text(at[i]));
-                Near(ease[i], CampfireMotion.PoseAt(PartName.Smoke1, 3.6 * at[i]).Y / -32, "ease at " + Text(at[i]));
-                Near(inOut[i], (CampfireMotion.PoseAt(PartName.Bubble, 2.2 * at[i]).ScaleX - 0.25) / 0.75,
+                Near(ease[i], CampfireScene.PoseAt(PartName.Smoke1, 3.6 * at[i]).Y / -32, "ease at " + Text(at[i]));
+                Near(inOut[i], (CampfireScene.PoseAt(PartName.Bubble, 2.2 * at[i]).ScaleX - 0.25) / 0.75,
                     "in-out at " + Text(at[i]));
             }
 
@@ -79,7 +80,7 @@ namespace Campfire.Tests
                 {
                     double t = 0.0131 + i * 0.0997;
                     if (m.IsNearJump(t)) continue;
-                    IsPose(m.At(t), CampfireMotion.PoseAt(m.Part, t), Close, m.Part + " at " + Text(t));
+                    IsPose(m.At(t), CampfireScene.PoseAt(m.Part, t), Close, m.Part + " at " + Text(t));
                     compared++;
                 }
                 Check.True(compared >= 180, m.Part + ": only " + compared + " of 200 times were compared");
@@ -94,7 +95,7 @@ namespace Campfire.Tests
                 {
                     foreach (double t in new[] { 0, m.Delay / 2, m.Delay - 0.001 })
                     {
-                        PartPose hidden = CampfireMotion.PoseAt(m.Part, t);
+                        PartPose hidden = CampfireScene.PoseAt(m.Part, t);
                         Check.Equal(0.0, hidden.Opacity, m.Part + " opacity at " + Text(t) + ", before its delay is over");
                         PartPose start = m.At(m.Delay);
                         start.Opacity = 0;
@@ -102,7 +103,7 @@ namespace Campfire.Tests
                     }
                 }
                 double early = m.Delay + m.Period / 10;
-                double opacity = CampfireMotion.PoseAt(m.Part, early).Opacity;
+                double opacity = CampfireScene.PoseAt(m.Part, early).Opacity;
                 if (m.Part == PartName.EyesHappy) Check.Equal(0.0, opacity, "the happy eyes come later");
                 else Check.True(opacity > 0.05, m.Part + " should show at " + Text(early) + ", opacity is " + Text(opacity));
             }
@@ -118,9 +119,9 @@ namespace Campfire.Tests
                 {
                     double t = m.Delay + m.Period * (i + 0.37) / 60;
                     if (m.IsNearJump(t)) continue;
-                    PartPose first = CampfireMotion.PoseAt(m.Part, t);
-                    IsPose(first, CampfireMotion.PoseAt(m.Part, t + m.Period), 1e-4, m.Part + " one period after " + Text(t));
-                    IsPose(first, CampfireMotion.PoseAt(m.Part, t + later), 1e-4, m.Part + " " + Text(later) + " s after " + Text(t));
+                    PartPose first = CampfireScene.PoseAt(m.Part, t);
+                    IsPose(first, CampfireScene.PoseAt(m.Part, t + m.Period), 1e-4, m.Part + " one period after " + Text(t));
+                    IsPose(first, CampfireScene.PoseAt(m.Part, t + later), 1e-4, m.Part + " " + Text(later) + " s after " + Text(t));
                 }
             }
         }
@@ -140,7 +141,7 @@ namespace Campfire.Tests
                     }
                 foreach (double t in times)
                 {
-                    PartPose p = CampfireMotion.PoseAt(m.Part, t);
+                    PartPose p = CampfireScene.PoseAt(m.Part, t);
                     string what = m.Part + " at " + Text(t);
                     foreach (double v in new[] { p.X, p.Y, p.ScaleX, p.ScaleY, p.Opacity })
                         Check.True(!double.IsNaN(v) && !double.IsInfinity(v), what + " is not a number");
@@ -155,10 +156,10 @@ namespace Campfire.Tests
         public static void ExactlyOnePairOfEyes()
         {
             int happy = 0, frames = 0;
-            for (double t = 0; t < 12; t = CampfireMotion.NextFrame(Stage.Low, t))
+            for (double t = 0; t < 12; t = Fire.NextFrame(Stage.Low, t))
             {
-                double open = CampfireMotion.ShownPose(PartName.EyesOpen, Stage.Low, t).Opacity;
-                double closed = CampfireMotion.ShownPose(PartName.EyesHappy, Stage.Low, t).Opacity;
+                double open = Fire.ShownPose((int)PartName.EyesOpen, Stage.Low, t).Opacity;
+                double closed = Fire.ShownPose((int)PartName.EyesHappy, Stage.Low, t).Opacity;
                 Check.True((open == 1 && closed == 0) || (open == 0 && closed == 1),
                     "eyes at " + Text(t) + ": open " + Text(open) + ", happy " + Text(closed));
                 if (closed == 1) happy++;
@@ -173,11 +174,11 @@ namespace Campfire.Tests
         {
             foreach (Stage stage in Pictures.AllStages)
             {
-                Same(0, CampfireMotion.FrameAt(stage, 0), stage + ", the first frame");
+                Same(0, Fire.FrameAt(stage, 0), stage + ", the first frame");
                 double t = 0;
                 for (int i = 1; i <= 3 * Frames[(int)stage].Length; i++)
                 {
-                    t = CampfireMotion.NextFrame(stage, t);
+                    t = Fire.NextFrame(stage, t);
                     Same(FrameTime(stage, i), t, stage + ", frame " + i);
                 }
             }
@@ -191,22 +192,22 @@ namespace Campfire.Tests
                 foreach (int start in new[] { 0, (int)Math.Round(Far / Repeats[(int)stage]) * count })
                 {
                     // Step by step, each with the number NextFrame gave.
-                    double walk = CampfireMotion.FrameAt(stage, FrameTime(stage, start));
+                    double walk = Fire.FrameAt(stage, FrameTime(stage, start));
                     for (int i = start; i < start + 10 * count; i++)
                     {
                         double frame = FrameTime(stage, i), next = FrameTime(stage, i + 1);
                         string what = stage + ", frame " + i + " at " + Text(frame);
                         Same(frame, walk, what + ", step by step");
-                        Same(walk, CampfireMotion.FrameAt(stage, walk), what + ": FrameAt(NextFrame)");
-                        double following = CampfireMotion.NextFrame(stage, walk);
+                        Same(walk, Fire.FrameAt(stage, walk), what + ": FrameAt(NextFrame)");
+                        double following = Fire.NextFrame(stage, walk);
                         Check.True(following > walk, what + ": NextFrame doesn't move on");
                         walk = following;
 
                         foreach (double t in new[] { frame, frame - 0.0000005, (frame + next) / 2, next - 0.000002 })
                         {
-                            Same(frame, CampfireMotion.FrameAt(stage, Math.Max(0, t)), what + ": FrameAt(" + Exact(t) + ")");
-                            Same(next, CampfireMotion.NextFrame(stage, Math.Max(0, t)), what + ": NextFrame(" + Exact(t) + ")");
-                            Check.True(CampfireMotion.FrameAt(stage, Math.Max(0, t)) <= Math.Max(0, t) + Noise,
+                            Same(frame, Fire.FrameAt(stage, Math.Max(0, t)), what + ": FrameAt(" + Exact(t) + ")");
+                            Same(next, Fire.NextFrame(stage, Math.Max(0, t)), what + ": NextFrame(" + Exact(t) + ")");
+                            Check.True(Fire.FrameAt(stage, Math.Max(0, t)) <= Math.Max(0, t) + Noise,
                                 what + ": FrameAt is after the time");
                         }
                     }
@@ -221,7 +222,7 @@ namespace Campfire.Tests
                 foreach (double start in new[] { 0.0, 90000 })          // both are the start of a repeat in every stage
                 {
                     int frames = 0;
-                    for (double t = start; t < start + 60 - Noise; t = CampfireMotion.NextFrame(stage, t))
+                    for (double t = start; t < start + 60 - Noise; t = Fire.NextFrame(stage, t))
                         if (++frames > most[(int)stage]) break;
                     Check.True(frames <= most[(int)stage], stage + ": more than " + most[(int)stage] + " frames in 60 seconds");
                 }
@@ -259,7 +260,7 @@ namespace Campfire.Tests
                             double changed = FrameTime(stage, i - i % count % Every(m.Part, stage));
                             foreach (double t in new[] { frame, Math.Max(0, frame - 0.0000005), (frame + next) / 2, next - 0.000002 })
                             {
-                                PartPose shown = CampfireMotion.ShownPose(m.Part, stage, t);
+                                PartPose shown = Fire.ShownPose((int)m.Part, stage, t);
                                 if (m.Fits(changed, shown)) continue;
                                 throw new Exception(stage + ", " + m.Part + " at " + Exact(t) + ": expected its pose of "
                                     + Text(changed) + ", " + Text(m.At(changed)) + ", got " + Text(shown));
@@ -814,7 +815,7 @@ namespace Campfire.Tests
         private static PartPose[] ShownIn(PartName part, Stage stage, int firstFrame, int count)
         {
             return Enumerable.Range(firstFrame, count)
-                .Select(i => CampfireMotion.ShownPose(part, stage, FrameTime(stage, i))).ToArray();
+                .Select(i => Fire.ShownPose((int)part, stage, FrameTime(stage, i))).ToArray();
         }
 
         // ---- Comparing
@@ -854,7 +855,7 @@ namespace Campfire.Tests
         private static void IsPose(PartName part, double t, double x, double y, double scaleX, double scaleY, double opacity)
         {
             PartPose expected = new PartPose { X = x, Y = y, ScaleX = scaleX, ScaleY = scaleY, Opacity = opacity };
-            IsPose(expected, CampfireMotion.PoseAt(part, t), Close, part + " at " + Text(t));
+            IsPose(expected, CampfireScene.PoseAt(part, t), Close, part + " at " + Text(t));
         }
 
         // What is wrong with a part, or null.
@@ -866,13 +867,13 @@ namespace Campfire.Tests
                 && Math.Abs(now.M12) < noise && Math.Abs(now.M21) < noise
                 && Math.Abs(now.OffsetX - matrix.OffsetX) < noise && Math.Abs(now.OffsetY - matrix.OffsetY) < noise
                 && Math.Abs(part.Opacity - opacity) < noise) return null;
-            return part.Name + " should have matrix " + matrix.ToString(CultureInfo.InvariantCulture) + " and opacity "
+            return (PartName)part.Index + " should have matrix " + matrix.ToString(CultureInfo.InvariantCulture) + " and opacity "
                 + Text(opacity) + ", but has " + now.ToString(CultureInfo.InvariantCulture) + " and " + Text(part.Opacity);
         }
 
         private static string FromStill(CampfireView view, CampfireView still)
         {
-            return view.Parts.Select(p => Difference(p, still.Part(p.Name).Matrix, still.Part(p.Name).Opacity))
+            return view.Parts.Select(p => Difference(p, still.Part(p.Index).Matrix, still.Part(p.Index).Opacity))
                 .FirstOrDefault(d => d != null);
         }
 
@@ -883,12 +884,12 @@ namespace Campfire.Tests
                 string difference;
                 if (part.IsShown)
                 {
-                    PartPose p = CampfireMotion.ShownPose(part.Name, stage, seconds);
+                    PartPose p = Fire.ShownPose(part.Index, stage, seconds);
                     Matrix matrix = new Matrix(p.ScaleX, 0, 0, p.ScaleY,
                         part.Origin.X + p.X - p.ScaleX * part.Origin.X, part.Origin.Y + p.Y - p.ScaleY * part.Origin.Y);
                     difference = Difference(part, matrix, p.Opacity);
                 }
-                else difference = Difference(part, still.Part(part.Name).Matrix, still.Part(part.Name).Opacity);
+                else difference = Difference(part, still.Part(part.Index).Matrix, still.Part(part.Index).Opacity);
                 if (difference != null) return difference;
             }
             return null;
@@ -1025,7 +1026,7 @@ namespace Campfire.Tests
             {
                 Follower follower = null;
                 double last = Now;
-                HashSet<PartName> shown = new HashSet<PartName>(View.Parts.Where(p => p.IsShown).Select(p => p.Name));
+                HashSet<PartName> shown = new HashSet<PartName>(View.Parts.Where(p => p.IsShown).Select(p => (PartName)p.Index));
                 await RunUntil(delegate
                 {
                     double now = Now;
@@ -1034,11 +1035,11 @@ namespace Campfire.Tests
                         if (FromPlaced(View, Still, stage, FrameTime(stage, i)) == null)
                             follower = new Follower(View, Still, stage, clock, last, now, i);
                     if (follower != null) return true;
-                    foreach (CampfirePart part in View.Parts.Where(p => shown.Contains(p.Name)))
+                    foreach (CampfirePart part in View.Parts.Where(p => shown.Contains((PartName)p.Index)))
                     {
                         // The flame and glow of the stage before are in both stages, and may still be in their old pose.
-                        if (part.Name <= PartName.Spark3) continue;
-                        string difference = Difference(part, Still.Part(part.Name).Matrix, Still.Part(part.Name).Opacity);
+                        if (part.Index <= (int)PartName.Spark3) continue;
+                        string difference = Difference(part, Still.Part(part.Index).Matrix, Still.Part(part.Index).Opacity);
                         Check.True(difference == null, what + ", neither still nor at time 0: " + difference);
                     }
                     last = now;

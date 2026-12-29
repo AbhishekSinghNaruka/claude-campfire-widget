@@ -25,7 +25,7 @@ namespace Campfire.Tests
     public static class F17MenuTests
     {
         private static readonly string[] Names =
-            { "Check now", "Animation", "Always on top", "Start with Windows", "Reset position", "Sign in", "Quit" };
+            { "Check now", "Scene", "Animation", "Always on top", "Start with Windows", "Reset position", "Sign in", "Quit" };
 
         // Two made-up sets of screens, far from the real ones.
         private static readonly IList<ScreenArea> Desk = Screens(-30000, -30000, 2000, 1200);
@@ -64,7 +64,7 @@ namespace Campfire.Tests
                     menu.Open(new Point(-30000, -30000));
                     Check.True(asked > before, "the state was not asked when the menu opened");
                     Check.True(!strip.Visible, "the cancelled menu is showing");
-                    Check.Equal(on < 0 ? "" : Names[on + 1], Ticked(strip), "ticks");
+                    Check.Equal(on < 0 ? "" : Names[on + 2], Ticked(strip), "ticks");
                 }
 
                 foreach (bool shown in new[] { false, true })

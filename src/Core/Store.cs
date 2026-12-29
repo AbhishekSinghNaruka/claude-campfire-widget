@@ -83,6 +83,21 @@ namespace Campfire
             if (value is bool) settings.AlwaysOnTop = (bool)value;
             value = Field(data, "CheckStartsWindow");
             if (value is bool) settings.CheckStartsWindow = (bool)value;
+            settings.Scene = Field(data, "Scene") as string;
+            value = Field(data, "SceneHours");
+            if (value is int && (int)value >= 0 && (int)value <= SceneTimer.MaxHours) settings.SceneHours = (int)value;
+            // Years from 2100 are refused. A nearer time that is still ahead is for SceneTimer: the clock was set back.
+            settings.SceneChangedUtc = Time(Field(data, "SceneChangedUtc"));
+            // Which ids are known, and what if all are left out, is for SceneTimer.
+            var leftOut = Field(data, "ScenesLeftOut") as IList;
+            if (leftOut != null)
+            {
+                foreach (object item in leftOut)
+                {
+                    var id = item as string;
+                    if (id != null) settings.ScenesLeftOut.Add(id);
+                }
+            }
             return settings;
         }
 
@@ -107,7 +122,11 @@ namespace Campfire
                     { "Places", places },
                     { "Animation", settings.Animation },
                     { "AlwaysOnTop", settings.AlwaysOnTop },
-                    { "CheckStartsWindow", settings.CheckStartsWindow }
+                    { "CheckStartsWindow", settings.CheckStartsWindow },
+                    { "Scene", settings.Scene },
+                    { "SceneHours", settings.SceneHours },
+                    { "SceneChangedUtc", TimeText(settings.SceneChangedUtc) },
+                    { "ScenesLeftOut", settings.ScenesLeftOut ?? new List<string>() }
                 });
             }
         }

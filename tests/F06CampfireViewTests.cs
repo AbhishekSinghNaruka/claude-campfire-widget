@@ -704,7 +704,7 @@ namespace Campfire.Tests
                 for (int i = 0; i < 24; i++)
                 {
                     PartRule rule = PartRules[i];
-                    Check.Equal(rule.Name, view.Parts[i].Name, "part " + i);
+                    Check.Equal((int)rule.Name, view.Parts[i].Index, "part " + i);
                     Check.True(object.ReferenceEquals(view.Parts[i], view.Part(rule.Name)), "Part(" + rule.Name + ")");
                     Near(rule.OriginX, view.Parts[i].Origin.X, 0.01, rule.Name + " origin x");
                     Near(rule.OriginY, view.Parts[i].Origin.Y, 0.01, rule.Name + " origin y");
@@ -842,7 +842,7 @@ namespace Campfire.Tests
                     view.Show(ModelFor(stage));
                     for (int i = 0; i < 24; i++)
                     {
-                        string what = stage + ", " + first[i].Name;
+                        string what = stage + ", " + (PartName)first[i].Index;
                         Check.True(object.ReferenceEquals(first[i], view.Parts[i]), what + " is the same object");
                         IsMatrix(matrix[i], first[i].Matrix, what + " after Show");
                         Near(0.3 + i * 0.02, first[i].Opacity, 1e-9, what + " opacity after Show");
